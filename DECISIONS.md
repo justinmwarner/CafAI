@@ -5623,3 +5623,13 @@ QA-0015).
   did was a key or a tap (typing into a field counts as neither). Not in the
   theme: the bag form's selects are outlined and show focus with their
   border.
+
+- **D-QAC-2. The bag picker's name is a label under a native select.** A
+  closed native select cuts its text mid-letter, and neither Chromium nor
+  WebKit heeds `text-overflow` on it. A button with a menu would have shown
+  an ellipsis and lost the tablet's own list. So the select stays, the whole
+  of it the touch target, with its words not drawn over a label that has the
+  ellipsis (hidden from a screen reader, which reads the select). The label
+  sets the picker's width: its own name's, at most 320 px as before, where a
+  select is as wide as the longest name in its list. In a tight header the
+  version's profile name goes first, down to the number; then the bag's name.

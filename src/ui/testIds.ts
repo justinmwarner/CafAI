@@ -61,6 +61,8 @@ export const TID = {
   // Coach / chat
   newBag: 'new-bag',
   bagPicker: 'bag-picker',
+  /** The bag's name as the picker shows it, drawn under the native select. */
+  bagPickerLabel: 'bag-picker-label',
   activeVersion: 'active-version',
   chat: 'chat',
   composerInput: 'composer-input',

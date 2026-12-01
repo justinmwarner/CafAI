@@ -99,6 +99,55 @@ export function bagLabels(bags: readonly Bag[], clock: ClockFormat): Map<string,
   );
 }
 
+const CHOOSE_BAG = 'Choose a bag…';
+
+/** How the picker reads, as the screen's title: its label, and the select over it. */
+const pickerTextSx = {
+  height: 48,
+  boxSizing: 'border-box',
+  py: '10px',
+  fontSize: '1.1875rem',
+  fontWeight: 700,
+  lineHeight: 1.4,
+  letterSpacing: '-0.005em',
+} as const;
+
+const pickerLabelSx = {
+  ...pickerTextSx,
+  display: 'block',
+  // The chevron's room, as the select keeps it.
+  pr: '24px',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;
+
+/** The select lies over the label, the whole of it the 48 px touch target, and draws its chevron and ring but not its words. */
+const pickerSelectSx = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  width: '100%',
+  '& .MuiNativeSelect-select': {
+    ...pickerTextSx,
+    // The fill: MUI greys a disabled input by it.
+    '&, &.Mui-disabled': { WebkitTextFillColor: 'transparent' },
+    borderRadius: '12px',
+    '&:focus': { borderRadius: '12px' },
+    // Without MUI's underline nothing else shows a keyboard where it is.
+    '&[data-keyboard]': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
+    // The list it opens keeps its ink where the page's styles reach it (a desktop's).
+    '& option': { WebkitTextFillColor: 'currentcolor' },
+  },
+} as const;
+
+/**
+ * The bag on screen and the list to change it: a native select, so a tablet
+ * opens its own picker. Closed, a native select cuts a long name mid-letter
+ * whatever its text-overflow says, so the name is a label under it, which
+ * ends in an ellipsis (D-QAC-2). The label also sets the width: the name's
+ * own, at most 320 px, not that of the longest name in the list.
+ */
 function BagPicker({ bags, activeBag, disabled }: { bags: Bag[]; activeBag: Bag | null; disabled: boolean }) {
   const { coach } = useServices();
   const labels = bagLabels(bags, useClockFormat());
@@ -106,59 +155,51 @@ function BagPicker({ bags, activeBag, disabled }: { bags: Bag[]; activeBag: Bag 
   const [ring, setRing] = useState(false);
   const updateRing = () => setRing(fromKeyboard());
   return (
-    <TextField
-      select
-      variant="standard"
-      value={activeBag?.id ?? ''}
-      disabled={disabled}
-      onChange={(event) => {
-        const id = event.target.value;
-        if (id && id !== activeBag?.id) fire(coach.selectBag(id));
-      }}
-      slotProps={{
-        select: { native: true },
-        input: { disableUnderline: true },
-        htmlInput: {
-          'data-testid': TID.bagPicker,
-          'aria-label': 'Bag',
-          'data-keyboard': ring || undefined,
-          onFocus: updateRing,
-          onKeyDown: updateRing,
-          onPointerDown: updateRing,
-          onBlur: () => setRing(false),
-        },
-      }}
-      // The native select itself is the 48 px touch target; it reads as the screen's title.
-      sx={{
-        minWidth: 120,
-        maxWidth: 320,
-        flex: '0 1 auto',
-        '& .MuiNativeSelect-select': {
-          minHeight: 48,
-          boxSizing: 'border-box',
-          py: '11px',
-          fontSize: '1.1875rem',
-          fontWeight: 700,
-          lineHeight: 1.4,
-          letterSpacing: '-0.005em',
-          borderRadius: '12px',
-          '&:focus': { borderRadius: '12px' },
-          // Without MUI's underline nothing else shows a keyboard where it is.
-          '&[data-keyboard]': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
-        },
-      }}
-    >
-      {activeBag ? null : (
-        <option value="" disabled>
-          Choose a bag…
-        </option>
-      )}
-      {bags.map((bag) => (
-        <option key={bag.id} value={bag.id}>
-          {labels.get(bag.id) ?? bag.name}
-        </option>
-      ))}
-    </TextField>
+    <Box sx={{ position: 'relative', minWidth: 96, maxWidth: 320, flex: '0 1 auto' }}>
+      <Box
+        component="span"
+        aria-hidden
+        data-testid={TID.bagPickerLabel}
+        sx={{ ...pickerLabelSx, color: disabled ? 'text.disabled' : 'text.primary' }}
+      >
+        {activeBag ? (labels.get(activeBag.id) ?? activeBag.name) : CHOOSE_BAG}
+      </Box>
+      <TextField
+        select
+        variant="standard"
+        value={activeBag?.id ?? ''}
+        disabled={disabled}
+        onChange={(event) => {
+          const id = event.target.value;
+          if (id && id !== activeBag?.id) fire(coach.selectBag(id));
+        }}
+        slotProps={{
+          select: { native: true },
+          input: { disableUnderline: true },
+          htmlInput: {
+            'data-testid': TID.bagPicker,
+            'aria-label': 'Bag',
+            'data-keyboard': ring || undefined,
+            onFocus: updateRing,
+            onKeyDown: updateRing,
+            onPointerDown: updateRing,
+            onBlur: () => setRing(false),
+          },
+        }}
+        sx={pickerSelectSx}
+      >
+        {activeBag ? null : (
+          <option value="" disabled>
+            {CHOOSE_BAG}
+          </option>
+        )}
+        {bags.map((bag) => (
+          <option key={bag.id} value={bag.id}>
+            {labels.get(bag.id) ?? bag.name}
+          </option>
+        ))}
+      </TextField>
+    </Box>
   );
 }
 
@@ -420,7 +461,7 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
           aria-label="Bag"
           sx={{
             alignItems: 'center',
-            // One row on a phone: the picker and the version give way (the version with an ellipsis), the icons never do.
+            // One row on a phone: the version gives way first, then the bag's name, each with an ellipsis; the icons never do.
             flexWrap: phone ? 'nowrap' : 'wrap',
             minHeight: 64,
             px: 1.5,
@@ -471,6 +512,9 @@ const visuallyHidden = {
   whiteSpace: 'nowrap',
 } as const;
 
+/** The version gives way before the bag's name beside it (D-QAC-2), down to its number: "v12 …". */
+const versionFitSx = { flex: '0 9999 auto', minWidth: 32 } as const;
+
 /**
  * The version on the machine, quietly: "v4 · Blooming Espresso". When the
  * title is just the bag's name and the version, the name (already in the
@@ -479,7 +523,7 @@ const visuallyHidden = {
 function VersionText({ version, bagName }: { version: ProfileVersion | null; bagName: string }) {
   if (!version) {
     return (
-      <Typography data-testid={TID.activeVersion} variant="body2" component="span" noWrap sx={{ color: 'text.secondary' }}>
+      <Typography data-testid={TID.activeVersion} variant="body2" component="span" noWrap sx={{ ...versionFitSx, color: 'text.secondary' }}>
         No profile yet
       </Typography>
     );
@@ -491,9 +535,9 @@ function VersionText({ version, bagName }: { version: ProfileVersion | null; bag
       data-testid={TID.activeVersion}
       variant="body2"
       component="span"
-      sx={{ display: 'flex', minWidth: 0, maxWidth: 360, color: 'text.secondary', whiteSpace: 'nowrap' }}
+      sx={{ ...versionFitSx, display: 'flex', maxWidth: 360, color: 'text.secondary', whiteSpace: 'nowrap' }}
     >
-      <Box component="span" sx={{ color: 'text.primary', fontWeight: 650, display: 'flex', minWidth: 0 }}>
+      <Box component="span" sx={{ color: 'text.primary', fontWeight: 650, display: 'flex', minWidth: 0, flexShrink: repeatsBag ? 0 : 1 }}>
         {repeatsBag ? (
           <>
             <Box component="span" sx={visuallyHidden}>
@@ -506,7 +550,7 @@ function VersionText({ version, bagName }: { version: ProfileVersion | null; bag
         )}
       </Box>
       {/* Kept white space: as a flex item the span would drop the space before the dot. */}
-      <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', flexShrink: 1, whiteSpace: 'pre' }}>
+      <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', flexShrink: 9999, whiteSpace: 'pre' }}>
         {' · '}
         {templateName(version.templateId)}
       </Box>

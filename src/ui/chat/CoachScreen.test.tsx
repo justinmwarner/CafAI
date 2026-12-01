@@ -195,6 +195,18 @@ describe('CoachScreen', () => {
 
   const placeholder = () => screen.getByTestId(TID.composerInput).getAttribute('placeholder');
 
+  it("shows the picker's bag in a label of its own, for an ellipsis, named once for a screen reader (D-QAC-2)", () => {
+    const services = renderCoach({ ...coachStateFor('diff'), bags: [KIAMBU, SANTOS] });
+    const label = screen.getByTestId(TID.bagPickerLabel);
+    expect(label).toHaveTextContent(KIAMBU.name);
+    expect(label).toHaveStyle({ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' });
+    expect(label).toHaveAttribute('aria-hidden', 'true');
+    act(() => services.coach.setState({ activeBag: SANTOS }));
+    expect(label).toHaveTextContent(SANTOS.name);
+    act(() => services.coach.setState({ activeBag: null }));
+    expect(screen.getByTestId(TID.bagPickerLabel)).toHaveTextContent('Choose a bag…');
+  });
+
   it('draws a ring on the bag picker for a keyboard, as every other control has, and none for a tap (D-QAC-1)', async () => {
     renderCoach(coachStateFor('diff'));
     const picker = screen.getByTestId(TID.bagPicker);
