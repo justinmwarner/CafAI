@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "app": {
+    "name": "CafAI",
+    "baseUrl": "http://127.0.0.1:5287",
+    "readyUrl": "http://127.0.0.1:5287/",
+    "description": "A chat-first AI espresso dial-in coach, running as a skin for Decaid (Decent Espresso). Home baristas use it on a tablet or phone at the machine: describe a coffee, pull a shot, taste it, confirm one change at a time. It is also their everyday machine UI (espresso, steam, flush, hot water, sleep)."
+  },
+  "devServer": {
+    "command": "npm run dev:mock -- --port 5287 --strictPort --host 127.0.0.1",
+    "cwd": ".",
+    "env": {},
+    "prepare": { "command": "npm ci", "unlessExists": ["node_modules"] },
+    "readyTimeoutSeconds": 180
+  },
+  "environment": {
+    "dataMode": "mock",
+    "notes": [
+      "The machine, scale, Decaid and Claude are all simulated in the browser by a service worker (MSW). Nothing reaches a real machine or the real Anthropic API.",
+      "New-user start URL: /?mockSpeed=4#/ in a fresh browser context. Add &mockPersist=1 to any journey that reloads: without it a reload wipes the mock machine's shots, profiles and loaded workflow while CafAI's own storage stays, and the resulting mismatches are not bugs.",
+      "Returning-user start URL: /?demo=1&mockSpeed=4#/ seeds a dial-in with two bags (Kiambu AA at v4, and Santos), an open taste question and a weekly clean due. Every load resets that seed.",
+      "There is no sign-in. The coach needs an API key: enter the fake key sk-ant-qa in Settings > Coach. Any non-empty key works; sk-ant-invalid gives a 401 and sk-ant-overloaded a 529, for testing errors.",
+      "The coach is a deterministic script, not an LLM. Judge the flow, wording and timing, not the quality of the coffee advice. Every mock shot uses the same puck, so near-identical numbers are expected, and any bag photo returns the same canned coffee (Kiambu AA, Square Mile).",
+      "World events are driven with browser_evaluate on window.__CAFAI_MOCK__: player.start() pulls a shot as the group-head button would, player.stop(), player.command('sleeping'|'idle'|'steam'|'flush'|'hotWater'), state.setMachineConnected(bool), state.setScaleConnected(bool), setDecaidAway(bool). Use them only for what happens to the machine, never in place of a tap the barista would make.",
+      "The mock reports Decaid 0.8.6, so 'older than checked' and the warning dot on About are mock artefacts.",
+      "Outside Decaid the screensaver never starts by itself (use Settings > Display > Preview), Exit reads 'Exit / Skins', and 'Share usage' is absent from dev builds.",
+      "Deliberate, not bugs: settings save at once with no Save button (credentials excepted); no toasts; a tap within 350 ms of an automatic screen switch is ignored on the main pane and starts are held 1 s after a run ends; phone tabs hide while a text field has focus; New bag and the bag picker are disabled while the coach thinks or a shot runs; pours under 2 s make no shot card.",
+      "Blocked on purpose in this QA browser, so they fail to load: visualizer.coffee, GitHub, YouTube, decentespresso.com, clarity.ms, the LAN, and any real Decaid or bridge on ports 8080 and 8877. The mock still answers its own calls to those ports. One aborted request to /api/v1/store/cafai-debug/flags during start is expected."
+    ]
+  },
+  "login": { "mode": "none" },
+  "focus": {
+    "areas": ["first run", "dial-in loop", "shot screen", "everyday machine use", "settings", "error recovery"],
+    "routes": ["/#/", "/#/shot", "/#/history", "/#/settings"]
+  },
+  "avoid": {
+    "routes": ["mockDecaid=0", "debug=1", "reaHostname"],
+    "actions": ["exit", "decaid settings", "dye2", "visualizer", "report a problem", "debug report", "youtube"]
+  },
+  "safety": {
+    "allowProduction": false,
+    "productionUrls": [],
+    "devHosts": [],
+    "extraNavigationOrigins": [],
+    "blockedOrigins": [
+      "https://api.anthropic.com",
+      "*.clarity.ms",
+      "https://visualizer.coffee",
+      "https://github.com",
+      "*.youtube.com",
+      "*.youtube-nocookie.com",
+      "https://decentespresso.com",
+      "*.decentespresso.com",
+      "http://192.168.1.*:*",
+      "http://127.0.0.1:8080",
+      "http://localhost:8080",
+      "http://127.0.0.1:8877",
+      "http://localhost:8877"
+    ],
+    "allowedSideEffects": ["send", "delete", "remove"],
+    "redactUrlParams": ["access_token", "code", "token"]
+  },
+  "browser": {
+    "headed": false,
+    "channel": "chrome",
+    "viewports": {
+      "ipad": "1180x820",
+      "decent-tablet": "962x602",
+      "large-tablet": "1920x1200",
+      "phone": "390x844",
+      "phone-landscape": "844x390"
+    },
+    "defaultViewport": "ipad",
+    "testIdAttribute": "data-testid"
+  },
+  "budgets": {
+    "maxStepsPerJourney": 45,
+    "maxMinutesPerRun": 240,
+    "personasPerJourney": 1,
+    "maxJourneysPerRun": 5,
+    "explorationSteps": 40,
+    "maxNewFindingsPerRun": 25
+  },
+  "models": { "explorer": "sonnet", "triage": "sonnet", "nightly": "sonnet" },
+  "references": ["ux-laws"],
+  "e2e": { "dir": "e2e/qa", "config": "playwright.config.ts" }
+}
