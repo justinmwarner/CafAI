@@ -8,7 +8,7 @@ import type { CoachBudget, Settings } from '../../storage/types.ts';
 import { previewTheme } from '../chat/testing/previewTheme.ts';
 import { renderWithServices } from '../chat/testing/render.tsx';
 import { createFakeServices, createFakeSpend, type FakeServices } from '../testing/fakeServices.ts';
-import { BUDGET_TID, BudgetControls, NO_BUDGET_LINE, PAUSE_LINE } from './BudgetControls.tsx';
+import { BUDGET_TID, BUDGET_UNREAD, BudgetControls, NO_BUDGET_LINE, PAUSE_LINE } from './BudgetControls.tsx';
 import { SAVED } from './SaveLine.tsx';
 import { SectionLevel } from './Section.tsx';
 
@@ -187,15 +187,95 @@ describe('Settings > Coach > Usage and cost > Monthly budget (D240)', () => {
     await waitFor(async () => expect((await savedBudget(services))?.monthlyUsd).toBe(12));
   });
 
-  it('puts the budget back when what was typed is not a number, saving nothing', async () => {
+  it('reads a comma with one or two figures after it as a decimal, and with three as thousands', async () => {
+    const services = servicesWith({ monthlyUsd: 5, pauseAtBudget: false });
+    await shown(services, '5');
+    const type = async (text: string) => {
+      await userEvent.clear(amount());
+      await userEvent.type(amount(), text);
+      await userEvent.tab();
+    };
+
+    await type('7,5');
+    await waitFor(async () => expect((await savedBudget(services))?.monthlyUsd).toBe(8));
+    expect(amount()).toHaveValue('8');
+
+    await type('$12,50');
+    await waitFor(async () => expect((await savedBudget(services))?.monthlyUsd).toBe(13));
+
+    await type('1,000');
+    await waitFor(async () => expect((await savedBudget(services))?.monthlyUsd).toBe(1000));
+    expect(amount()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('a decimal comma keeps the coach paused at a budget the month is already past', async () => {
+    const services = servicesWith({ monthlyUsd: 5, pauseAtBudget: true }, 9_200_000);
+    await shown(services, '5');
+    await userEvent.clear(amount());
+    await userEvent.type(amount(), '7,5{Enter}');
+    await waitFor(async () => expect(await savedBudget(services)).toEqual({ monthlyUsd: 8, pauseAtBudget: true }));
+    expect(screen.getByTestId(BUDGET_TID.meter)).toHaveTextContent('115 % of $8.00');
+    expect(pause()).toHaveAccessibleDescription(/^Paused now/);
+  });
+
+  for (const text of ['lots', '1.000', '7 5', '$', ',', '-3']) {
+    it(`keeps the budget and says so when ${JSON.stringify(text)} is typed, saving nothing`, async () => {
+      const services = servicesWith({ monthlyUsd: 5, pauseAtBudget: true });
+      const update = vi.spyOn(services.storage.settings, 'update');
+      await shown(services, '5');
+      await userEvent.clear(amount());
+      await userEvent.type(amount(), text);
+      await userEvent.tab();
+      expect(amount()).toHaveValue('5');
+      expect(line()).toHaveTextContent(BUDGET_UNREAD);
+      expect(line()).toHaveStyle({ color: rgb(previewTheme.palette.error.main) });
+      expect(amount()).toHaveAttribute('aria-invalid', 'true');
+      expect(amount()).toHaveAccessibleDescription(BUDGET_UNREAD);
+      expect(update).not.toHaveBeenCalled();
+      expect(refreshes(services)).toBe(0);
+    });
+  }
+
+  it('says it on Enter too, through the leaving after it, until something is typed or changed', async () => {
     const services = servicesWith({ monthlyUsd: 5, pauseAtBudget: false });
     const update = vi.spyOn(services.storage.settings, 'update');
     await shown(services, '5');
     await userEvent.clear(amount());
-    await userEvent.type(amount(), 'lots');
-    await userEvent.tab();
+    await userEvent.type(amount(), '1.000{Enter}');
     expect(amount()).toHaveValue('5');
+    expect(line()).toHaveTextContent(BUDGET_UNREAD);
+    await userEvent.tab();
+    expect(line()).toHaveTextContent(BUDGET_UNREAD);
     expect(update).not.toHaveBeenCalled();
+
+    await userEvent.type(amount(), '0');
+    expect(line()).toHaveTextContent('');
+    expect(amount()).not.toHaveAttribute('aria-invalid', 'true');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(line()).toHaveTextContent(SAVED));
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenLastCalledWith({ coachBudget: { monthlyUsd: 50 } });
+
+    await userEvent.clear(amount());
+    await userEvent.type(amount(), 'x{Enter}');
+    expect(line()).toHaveTextContent(BUDGET_UNREAD);
+    await userEvent.click(raise());
+    await waitFor(() => expect(line()).toHaveTextContent(SAVED));
+    expect(amount()).toHaveValue('51');
+  });
+
+  it('never steps from what it cannot read', async () => {
+    const services = servicesWith({ monthlyUsd: 5, pauseAtBudget: false });
+    const update = vi.spyOn(services.storage.settings, 'update');
+    await shown(services, '5');
+    await userEvent.clear(amount());
+    await userEvent.type(amount(), '1.000{ArrowUp}');
+    expect(amount()).toHaveValue('5');
+    expect(line()).toHaveTextContent(BUDGET_UNREAD);
+    expect(update).not.toHaveBeenCalled();
+    await userEvent.clear(amount());
+    await userEvent.type(amount(), '7,0{ArrowUp}');
+    await waitFor(async () => expect((await savedBudget(services))?.monthlyUsd).toBe(8));
   });
 
   it('steps from what is typed with Up and Down', async () => {

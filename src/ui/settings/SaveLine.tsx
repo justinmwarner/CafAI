@@ -89,17 +89,20 @@ export function couldNotSave(what: string, error: unknown): string {
 
 export interface SaveLineProps {
   note: SaveNote;
+  /** For a field the line describes. */
+  id?: string;
   testId?: string;
   /** For a card that brings its line into view (the grinder's, after a pick). */
   lineRef?: Ref<HTMLParagraphElement>;
 }
 
 /** The line under a card: one line kept even while empty, a polite status for assistive tech. */
-export function SaveLine({ note, testId, lineRef }: SaveLineProps) {
+export function SaveLine({ note, id, testId, lineRef }: SaveLineProps) {
   const error = note?.tone === 'error';
   return (
     <Typography
       ref={lineRef}
+      id={id}
       variant="body2"
       role="status"
       data-testid={testId}

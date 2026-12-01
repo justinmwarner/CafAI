@@ -6,6 +6,13 @@ workflow checks against it. Settings > About shows the version you run.
 
 ## Unreleased
 
+### Settings and History
+
+- **The monthly budget reads a decimal comma.** "7,5" was taken as $75; it
+  is now 7.5, rounded to $8 as before. "1,000" is still a thousand. An
+  amount CafAI cannot read, or could read two ways, such as "1.000", leaves
+  the budget as it was and says so.
+
 ## 0.1.7 (2026-11-13)
 
 ### A start that hangs after the iPad slept

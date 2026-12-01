@@ -5491,3 +5491,22 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   on purpose, and every release waits until the pin covers it. A runtime
   exception for a later Decaid's value would have set a precedent for
   passing that check without moving the pin.
+
+### QA fixes in Settings and History (2026-12-01)
+
+- **D-QAS-1. A typed budget that could mean two amounts changes nothing.**
+  The monthly budget (D240) took every comma out of what was typed, so the
+  "7,5" of a keyboard that offers only a comma became $75, and a "$" or a
+  comma alone became no budget at all. `readDollars()`
+  (`src/ui/settings/readNumber.ts`) now reads one or two figures after a
+  point or a single comma as cents, and exactly three after each comma or
+  space as thousands. "1.000" is one in some places and a thousand in
+  others, so it is not read, though it used to be $1; nor is anything else
+  that fits neither shape, a sign or an exponent included. The field goes
+  back to the budget, marked as an error, and the line under the controls
+  says why until something is typed or changed. That line rather than one
+  under the field, because it keeps its height (D234): a line appearing as
+  the field is left would move the switch the same click was on its way to.
+  Only an empty field means no budget. Rounding to whole dollars and the
+  range stay, so "7,5" is $8. Why: the cap is what warns, and pauses, so a
+  guess must never raise or lift it.
