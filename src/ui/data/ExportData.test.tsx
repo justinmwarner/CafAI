@@ -2,7 +2,7 @@
 import '../chat/testing/setup.ts';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { KIAMBU, SANTOS } from '../chat/testing/fixtures.ts';
 import { renderWithServices } from '../chat/testing/render.tsx';
@@ -15,7 +15,7 @@ function Harness() {
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <>
-      <button type="button" disabled={working} onClick={() => void start().then(setFailed)}>
+      <button type="button" aria-disabled={working || undefined} onClick={(event) => void start(event.currentTarget).then(setFailed)}>
         Export
       </button>
       {failed ? <p>{failed}</p> : null}
@@ -62,7 +62,42 @@ describe('useExportData (D244)', () => {
     expect(await screen.findByText('Export failed: Quota exceeded')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Export' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Export' })).toHaveFocus();
   });
+
+  it('gives the focus to the button on a tap (WebKit does not), keeps it while the data is gathered and takes one start at a time', async () => {
+    stubDownloads();
+    const services = createFakeServices();
+    const data = await services.storage.porter.exportAll();
+    let finish: (value: typeof data) => void = () => {};
+    const exportAll = vi.spyOn(services.storage.porter, 'exportAll').mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    renderWithServices(<Harness />, services);
+    const button = screen.getByRole('button', { name: 'Export' });
+    // A click alone, as a tap in WebKit: the button does not take the focus.
+    button.click();
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    expect(button).toHaveFocus();
+    button.click();
+    expect(exportAll).toHaveBeenCalledTimes(1);
+    finish(data);
+    await screen.findByRole('dialog', { name: 'Your CafAI data' });
+  });
+
+  for (const how of ['Escape', 'Done', 'backdrop'] as const) {
+    it(`gives the focus back to the button when the dialog closes by ${how}`, async () => {
+      stubDownloads();
+      renderWithServices(<Harness />, createFakeServices());
+      const button = screen.getByRole('button', { name: 'Export' });
+      button.focus();
+      await userEvent.keyboard('{Enter}');
+      const dialog = await screen.findByRole('dialog', { name: 'Your CafAI data' });
+      if (how === 'Escape') await userEvent.keyboard('{Escape}');
+      else if (how === 'Done') await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+      else await userEvent.click(document.querySelector('.MuiDialog-container')!);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+    });
+  }
 
   it("offers the download again from the dialog inside Decaid, and says so once it went", async () => {
     const { click } = stubDownloads();

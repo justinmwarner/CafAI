@@ -169,6 +169,44 @@ describe('HistoryScreen export and import', () => {
     expect(JSON.parse((text as HTMLTextAreaElement).value)).toMatchObject({ format: 'cafai-export', bags: [SANTOS, KIAMBU] });
   });
 
+  for (const bagId of [null, KIAMBU.id]) {
+    it(`gives the focus back to Export when the dialog closes (${bagId === null ? 'the bags' : 'a bag'})`, async () => {
+      const services = seeded({ insideDecaid: true });
+      const data = await services.storage.porter.exportAll();
+      let finish: (value: typeof data) => void = () => {};
+      const exportAll = vi.spyOn(services.storage.porter, 'exportAll').mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+      renderHistory(bagId, services);
+      const button = screen.getByTestId(TID.exportData);
+      act(() => button.focus());
+      await userEvent.keyboard('{Enter}');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveFocus();
+      // Held: a second press starts nothing, and Import waits.
+      await userEvent.keyboard('{Enter}');
+      expect(exportAll).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId(TID.importData)).toBeDisabled();
+      await act(async () => finish(data));
+      await screen.findByRole('dialog');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(button).toHaveFocus();
+      expect(button).not.toHaveAttribute('aria-disabled');
+      expect(screen.getByTestId(TID.importData)).toBeEnabled();
+    });
+  }
+
+  it('keeps the focus on Export when the export fails', async () => {
+    const services = seeded();
+    vi.spyOn(services.storage.porter, 'exportAll').mockRejectedValue(new Error('The database is closed.'));
+    renderHistory(null, services);
+    const button = screen.getByTestId(TID.exportData);
+    act(() => button.focus());
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByText('Export failed: The database is closed.')).toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
   it('skips the download inside Decaid and offers copying', async () => {
     const services = seeded({ insideDecaid: true });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});

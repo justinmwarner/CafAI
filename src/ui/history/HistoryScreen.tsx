@@ -37,7 +37,7 @@ import {
   splitDiffLine,
 } from '../chat/format.ts';
 import { VisualizerLink } from '../chat/parts/ShotCard.tsx';
-import { useExportData } from '../data/ExportData.tsx';
+import { exportHeldSx, useExportData } from '../data/ExportData.tsx';
 import { groupHistory, outcomeLabel, templateName, versionStatusLabel } from './historyModel.ts';
 
 export interface HistoryScreenProps {
@@ -400,12 +400,12 @@ export function HistoryScreen({ bagId, onSelectBag = hashNavigate }: HistoryScre
     };
   }, [storage, bagId, coachBags, coachVersions, coachPhase, coachBusy, reloads]);
 
-  const onExport = useCallback(async () => {
+  const onExport = useCallback(async (button: HTMLElement) => {
     setWorking('export');
     setMessage(null);
     try {
       // The file, and the dialog, are the shared export's (D244); a failure is said in this screen's alert.
-      const failed = await startExport();
+      const failed = await startExport(button);
       if (failed) setMessage({ tone: 'error', text: failed });
     } finally {
       setWorking(null);
@@ -474,9 +474,12 @@ export function HistoryScreen({ bagId, onSelectBag = hashNavigate }: HistoryScre
           variant="tonal"
           startIcon={working === 'export' ? <CircularProgress size={16} /> : <FileDownloadIcon />}
           data-testid={TID.exportData}
-          disabled={working !== null}
-          onClick={() => void onExport()}
-          sx={{ minHeight: 48 }}
+          disabled={working === 'import'}
+          aria-disabled={working === 'export' || undefined}
+          onClick={(event) => {
+            if (working === null) void onExport(event.currentTarget);
+          }}
+          sx={{ minHeight: 48, ...exportHeldSx }}
         >
           Export
         </Button>

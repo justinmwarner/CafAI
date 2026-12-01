@@ -130,3 +130,72 @@ test("inside Decaid, Settings' Export shows the text to copy, as History's does"
   await expect(dialog.getByRole('button', { name: 'Copy' })).toBeVisible();
   expect(downloads).toEqual([]);
 });
+
+/** Where the focus goes is the browser's own to decide, so it is asked of one: from each button, by each way out of the dialog. */
+const PLACES = [
+  { name: 'Settings', route: '#/settings/data', button: TID.settingsExport },
+  { name: 'History', route: '#/history', button: TID.exportData },
+] as const;
+
+for (const place of PLACES) {
+  test(`the focus goes back to ${place.name}'s Export when its dialog closes`, async ({ page }) => {
+    await openApp(page, place.route);
+    const button = page.getByTestId(place.button);
+    const dialog = page.getByRole('dialog', { name: 'Your CafAI data' });
+    const open = async (how: 'keyboard' | 'touch' | 'mouse') => {
+      if (how === 'keyboard') {
+        await button.focus();
+        await page.keyboard.press('Enter');
+      } else if (how === 'touch') await button.tap();
+      else await button.click();
+      await expect(dialog).toBeVisible();
+    };
+    const closed = async (what: string) => {
+      await expect(dialog).toBeHidden();
+      await expect(button, what).toBeFocused();
+      // Away again, so the next way in and out starts from nothing.
+      await button.evaluate((element) => element.blur());
+    };
+
+    for (const how of ['keyboard', 'touch', 'mouse'] as const) {
+      await open(how);
+      await page.keyboard.press('Escape');
+      await closed(`${how}, Escape`);
+
+      await open(how);
+      const done = dialog.getByRole('button', { name: 'Done' });
+      if (how === 'keyboard') {
+        await done.focus();
+        await page.keyboard.press('Enter');
+      } else if (how === 'touch') await done.tap();
+      else await done.click();
+      await closed(`${how}, Done`);
+
+      await open(how);
+      if (how === 'touch') await page.touchscreen.tap(8, 300);
+      else await page.mouse.click(8, 300);
+      await closed(`${how}, the backdrop`);
+    }
+  });
+
+  test(`the focus stays on ${place.name}'s Export when the export fails`, async ({ page }) => {
+    await openApp(page, place.route);
+    const button = page.getByTestId(place.button);
+    await expect(button).toBeVisible();
+    // Reading CafAI's storage fails from here on.
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.getAll = () => {
+        throw new Error('Storage is out of reach.');
+      };
+    });
+    const failed = page.getByText(/^Export failed: /);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(failed).toBeVisible();
+    await expect(button).toBeFocused();
+    await button.evaluate((element) => element.blur());
+    await button.tap();
+    await expect(failed).toBeVisible();
+    await expect(button).toBeFocused();
+  });
+}

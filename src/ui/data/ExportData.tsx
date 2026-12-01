@@ -8,6 +8,10 @@
  * Decaid's WebView a download usually goes nowhere, so the dialog offers the
  * text to copy first (exportFile.ts). The export never holds the API key
  * (the porter leaves it out).
+ *
+ * The button is held while the data is gathered but never disabled: a
+ * disabled button loses the focus, and the dialog, opening after it, would
+ * have nothing to give it back to (D-QAS-3).
  */
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
@@ -96,15 +100,20 @@ export function ExportDialog({ result, onClose }: { result: ExportResult; onClos
   );
 }
 
+/** For the button: held reads as a disabled one while it keeps the focus. */
+export const exportHeldSx = { '&[aria-disabled="true"]': { color: 'action.disabled', cursor: 'default' } } as const;
+
 export interface ExportData {
-  /** True while the porter gathers the data: the button that started it is held. */
+  /** True while the porter gathers the data: the button that started it is held (aria-disabled, with exportHeldSx). */
   working: boolean;
   /**
    * Gathers everything, saves it as a file outside Decaid and opens the
-   * dialog. Never rejects: resolves with what went wrong ("Export failed:
-   * …") for the caller to say where its button is, or null.
+   * dialog, which gives the focus back to `button` as it closes. Never
+   * rejects: resolves with what went wrong ("Export failed: …") for the
+   * caller to say where its button is, or null. While one is on its way
+   * another does nothing.
    */
-  start(): Promise<string | null>;
+  start(button: HTMLElement): Promise<string | null>;
   /** The dialog while it is open, else null; render it beside the button. */
   dialog: ReactNode;
 }
@@ -113,8 +122,14 @@ export function useExportData(): ExportData {
   const { storage, host } = useServices();
   const [result, setResult] = useState<ExportResult | null>(null);
   const [working, setWorking] = useState(false);
+  /** As `working`, between renders: a second press starts nothing. */
+  const started = useRef(false);
 
-  const start = useCallback(async (): Promise<string | null> => {
+  const start = useCallback(async (button: HTMLElement): Promise<string | null> => {
+    if (started.current) return null;
+    started.current = true;
+    // A tap in WebKit does not focus a button, and the dialog gives the focus back to what had it.
+    button.focus({ preventScroll: true });
     setWorking(true);
     try {
       const data = await storage.porter.exportAll();
@@ -127,6 +142,7 @@ export function useExportData(): ExportData {
     } catch (error) {
       return `Export failed: ${errorText(error)}`;
     } finally {
+      started.current = false;
       setWorking(false);
     }
   }, [storage, host]);

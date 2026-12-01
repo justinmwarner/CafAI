@@ -5527,3 +5527,13 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   value and sent it. An exponent ("1e1") is no longer read. Why: these
   values go to the machine, so one nobody meant must never be sent, and one
   that was not sent must not look as if it was.
+- **D-QAS-3. Export is held, not disabled, while the data is gathered.**
+  Both Export buttons disabled themselves first, and a disabled button loses
+  the focus, so the dialog that opened after it (D244) gave the focus back
+  to the page's body. The button is now `aria-disabled` and ignores a second
+  press, as the chat's option chips do, so the focus never leaves it: the
+  dialog gives it back on Escape, Done and a tap beside it, and a failed
+  export leaves it there. Export also focuses the button itself as it
+  starts, as a tap in WebKit does not. Why not remember the button and focus
+  it on closing: the focus would still drop for the time the data takes, and
+  a failed export would need its own way back.

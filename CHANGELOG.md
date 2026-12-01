@@ -15,6 +15,9 @@ workflow checks against it. Settings > About shows the version you run.
 - **The drinks' fields take a decimal comma and Enter.** "1,2" in a flow is
   1.2, and Enter sends what you typed. A value CafAI cannot read is not
   sent, and the field says so.
+- **Closing the Export dialog goes back to the Export button.** With a
+  keyboard or a screen reader, you were sent to the top of the page, from
+  Settings and from History.
 
 ## 0.1.7 (2026-11-13)
 
