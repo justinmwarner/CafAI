@@ -76,7 +76,8 @@ function Routed() {
   } else {
     // The coach, the shot and the drinks' routes alike: the shell lays the
     // Shot view or a drink's view over the coach, and the same element in the
-    // same place keeps the coach mounted across the switch, scroll and draft intact.
+    // same place keeps the coach mounted across the switch, scroll and focus intact.
+    // The other screens unmount it; the draft is kept outside it (composerDrafts.ts).
     screen = <CoachScreen />;
   }
   return (

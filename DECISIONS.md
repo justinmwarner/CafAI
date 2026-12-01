@@ -5633,3 +5633,20 @@ QA-0015).
   sets the picker's width: its own name's, at most 320 px as before, where a
   select is as wide as the longest name in its list. In a tight header the
   version's profile name goes first, down to the number; then the bag's name.
+
+- **D-QAC-3. An unsent message is kept outside the chat, one draft a bag.**
+  History, Settings and Care unmount the coach, and the draft lived in
+  x-chat's composer. Keeping the coach mounted under them would keep its
+  whole chat alive, live card included, for the sake of one string. So
+  `composerDrafts.ts` holds the drafts in memory, per services instance as
+  the stats card's place is (D91): a reload starts afresh, and nothing of it
+  is stored, mirrored or sent.
+  - It is the bag's: another bag's chat opens on its own draft, a new bag's
+    on none. Before, the words stayed in the composer across the switch and
+    could be sent about the wrong coffee.
+  - It is whatever the composer holds. A taste word tapped into it (D127) or
+    an input method's text is kept as typing is; Send empties the composer,
+    so the draft goes with it.
+  - Undo changes the bag's profile, not its words, and leaves the draft. The
+    app has no way to delete a bag; one that left the list (a restored
+    backup) leaves a draft nothing shows, until the reload.

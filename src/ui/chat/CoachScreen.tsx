@@ -31,6 +31,7 @@ import { TID } from '../testIds.ts';
 import { templateName } from '../history/historyModel.ts';
 import { ChatSurface } from './ChatSurface.tsx';
 import type { ClockFormat } from '../clock.ts';
+import { composerDraftsFor } from './composerDrafts.ts';
 import { formatDateTime } from './format.ts';
 import { fromKeyboard } from './keyboardModality.ts';
 import type { OptionsPart } from './parts/types.ts';
@@ -386,6 +387,8 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
   const stats = useMemo(() => statsCardFor(coach), [coach]);
   const statsAt = useSyncExternalStore(stats.subscribe, stats.getSnapshot);
   const bagId = activeBag?.id ?? null;
+  // Kept as the card is, so a visit to Settings and back finds what was typed and not sent (D-QAC-3).
+  const drafts = useMemo(() => composerDraftsFor(coach), [coach]);
   const newest = newestId(messages);
   // The chat's first showing has the card from its first frame, so x-chat
   // never counts it as a message that arrived below the view.
@@ -423,6 +426,8 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
           busy={busy}
           placeholder={placeholder}
           canUndo={canUndo}
+          drafts={drafts}
+          bagId={bagId}
           graphShotId={finishedShotId}
           onSend={(text) => fire(coach.sendText(text))}
           onPickTemplate={(requestId, templateId) => fire(coach.pickTemplate(requestId, templateId))}

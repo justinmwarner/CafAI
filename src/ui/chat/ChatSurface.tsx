@@ -60,6 +60,7 @@ import { Notice } from './parts/Notice.tsx';
 import { OptionChips } from './parts/OptionChips.tsx';
 import { ShotCard } from './parts/ShotCard.tsx';
 import { TemplateCards } from './parts/TemplateCards.tsx';
+import type { ComposerDrafts } from './composerDrafts.ts';
 import { createFollowNewest, type FollowNewest, type NewestMessage } from './followNewest.ts';
 import { promptChipSx } from './promptChip.ts';
 import { TastePrompts } from './TasteWords.tsx';
@@ -75,6 +76,10 @@ export interface ChatSurfaceProps {
   inputDisabled?: boolean;
   placeholder: string;
   canUndo: boolean;
+  /** Keeps what is being written for each bag (composerDrafts.ts). Without it, or without a bag, the draft lives and dies with the chat. */
+  drafts?: ComposerDrafts;
+  /** The bag whose chat this is, so its draft. */
+  bagId?: string | null;
   /** The one shot whose card may open the big graph (the live/last shot the app-wide trace holds); null or absent when none can. */
   graphShotId?: string | null;
   onSend(text: string): void;
@@ -568,6 +573,27 @@ function TasteRow() {
   return <TastePrompts draft={composer.value} onDraft={composer.setValue} />;
 }
 
+/**
+ * Keeps the draft outside the chat, which a visit to another screen unmounts
+ * (D-QAC-3), and swaps it as another bag's chat opens. The chat's first
+ * draft comes with initialComposerValue; Send empties the composer, so the
+ * draft kept goes with it. Alone in re-rendering with each keystroke.
+ */
+function DraftKeeper({ drafts, bagId }: { drafts: ComposerDrafts; bagId: string }) {
+  const { value, setValue } = useChatComposer();
+  const shownFor = useRef(bagId);
+  useLayoutEffect(() => {
+    if (shownFor.current === bagId) {
+      drafts.set(bagId, value);
+      return;
+    }
+    // The value is still the last bag's, kept as it was typed.
+    shownFor.current = bagId;
+    setValue(drafts.get(bagId));
+  }, [drafts, bagId, value, setValue]);
+  return null;
+}
+
 /** An empty thread shows nothing of x-chat's own: a chat opens with the coach's first words, or the stats card. */
 function EmptyThread() {
   return null;
@@ -689,6 +715,8 @@ export function ChatSurface(props: ChatSurfaceProps) {
     statsCard = false,
     onStats,
     waitNote = null,
+    drafts,
+    bagId = null,
   } = props;
   const sendBlocked = busy || inputDisabled;
   // A boolean, not the raw (often inline, identity-changing) callback: keeps
@@ -706,6 +734,9 @@ export function ChatSurface(props: ChatSurfaceProps) {
     propsRef.current = props;
     sendBlockedRef.current = sendBlocked;
   });
+
+  // Read once, as x-chat does: DraftKeeper has it from there.
+  const [firstDraft] = useState(() => (drafts && bagId !== null ? drafts.get(bagId) : ''));
 
   const followNextRef = useRef(false);
   // Counts the taps on Stats, so each one brings the card into view (below).
@@ -865,8 +896,11 @@ export function ChatSurface(props: ChatSurfaceProps) {
           slotProps={slotProps}
           suggestions={tasteOpen ? PROMPTS_WITH_TASTE : hasStats ? PROMPTS : undefined}
           localeText={LOCALE_TEXT}
+          initialComposerValue={firstDraft}
           sx={{ height: '100%', bgcolor: 'transparent' }}
-        />
+        >
+          {drafts && bagId !== null ? <DraftKeeper drafts={drafts} bagId={bagId} /> : null}
+        </ChatBox>
       </Box>
     </PartsContext.Provider>
   );

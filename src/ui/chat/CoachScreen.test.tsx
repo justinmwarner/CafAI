@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import './testing/setup.ts';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -437,6 +438,76 @@ describe('CoachScreen', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('the message being written (D-QAC-3)', () => {
+    const composer = () => screen.getByTestId(TID.composerInput);
+    const visitElsewhere = (services: FakeServices) => {
+      cleanup();
+      renderWithServices(<CoachScreen />, services);
+    };
+
+    it('is still there after a visit to another screen', async () => {
+      const services = renderCoach(coachStateFor('diff'));
+      await userEvent.type(composer(), 'and 18.5 g');
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('and 18.5 g');
+      // Still the barista's to change, and to empty.
+      await userEvent.type(composer(), ', please');
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('and 18.5 g, please');
+      await userEvent.clear(composer());
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('');
+    });
+
+    it('is there in StrictMode too', async () => {
+      const services = createFakeServices({ coach: coachStateFor('diff') });
+      const strict = <StrictMode><CoachScreen /></StrictMode>;
+      renderWithServices(strict, services);
+      await userEvent.type(composer(), 'and 18.5 g');
+      cleanup();
+      renderWithServices(strict, services);
+      expect(composer()).toHaveValue('and 18.5 g');
+    });
+
+    it('goes with Send', async () => {
+      const services = renderCoach(coachStateFor('diff'));
+      await userEvent.type(composer(), 'and 18.5 g{Enter}');
+      await waitFor(() => expect(methods(services)).toContain('sendText'));
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('');
+    });
+
+    it('stays with its own bag, on screen and through a visit elsewhere', async () => {
+      const services = renderCoach({ ...coachStateFor('diff'), bags: [KIAMBU, SANTOS] });
+      const open = (bag: typeof KIAMBU) =>
+        act(() => services.coach.setState({ activeBag: bag, messages: bag === SANTOS ? SANTOS_CHAT : coachStateFor('diff').messages }));
+      await userEvent.type(composer(), 'for Kiambu');
+      open(SANTOS);
+      expect(composer()).toHaveValue('');
+      await userEvent.type(composer(), 'for Santos');
+      open(KIAMBU);
+      expect(composer()).toHaveValue('for Kiambu');
+      // The bag changed while another screen was up.
+      cleanup();
+      services.coach.setState({ activeBag: SANTOS, messages: SANTOS_CHAT });
+      renderWithServices(<CoachScreen />, services);
+      expect(composer()).toHaveValue('for Santos');
+      // No bag for a moment, then one again.
+      open(KIAMBU);
+      act(() => services.coach.setState({ activeBag: null }));
+      open(KIAMBU);
+      expect(composer()).toHaveValue('for Kiambu');
+    });
+
+    it('keeps a tapped taste word as it keeps what is typed', async () => {
+      const services = renderCoach(coachStateFor('options'));
+      await userEvent.click(screen.getByTestId(TID.tastePrompt));
+      await userEvent.click(screen.getByTestId(TID.tasteWord('sharp')));
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('sharp');
+    });
   });
 
   describe('the stats card', () => {
