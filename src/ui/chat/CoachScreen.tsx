@@ -3,7 +3,7 @@
  * CoachState and calls the controller; it keeps no coaching state itself.
  * The stats card's place (statsCard.ts) is screen state, never the coach's.
  */
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -32,6 +32,7 @@ import { templateName } from '../history/historyModel.ts';
 import { ChatSurface } from './ChatSurface.tsx';
 import type { ClockFormat } from '../clock.ts';
 import { formatDateTime } from './format.ts';
+import { fromKeyboard } from './keyboardModality.ts';
 import type { OptionsPart } from './parts/types.ts';
 import { statsCardFor, statsCardShown } from './statsCard.ts';
 import { UsagePrompt } from '../usage/UsagePrompt.tsx';
@@ -101,6 +102,9 @@ export function bagLabels(bags: readonly Bag[], clock: ClockFormat): Map<string,
 function BagPicker({ bags, activeBag, disabled }: { bags: Bag[]; activeBag: Bag | null; disabled: boolean }) {
   const { coach } = useServices();
   const labels = bagLabels(bags, useClockFormat());
+  // Not :focus-visible, which a select matches after a tap too (D-QAC-1).
+  const [ring, setRing] = useState(false);
+  const updateRing = () => setRing(fromKeyboard());
   return (
     <TextField
       select
@@ -114,7 +118,15 @@ function BagPicker({ bags, activeBag, disabled }: { bags: Bag[]; activeBag: Bag 
       slotProps={{
         select: { native: true },
         input: { disableUnderline: true },
-        htmlInput: { 'data-testid': TID.bagPicker, 'aria-label': 'Bag' },
+        htmlInput: {
+          'data-testid': TID.bagPicker,
+          'aria-label': 'Bag',
+          'data-keyboard': ring || undefined,
+          onFocus: updateRing,
+          onKeyDown: updateRing,
+          onPointerDown: updateRing,
+          onBlur: () => setRing(false),
+        },
       }}
       // The native select itself is the 48 px touch target; it reads as the screen's title.
       sx={{
@@ -129,6 +141,10 @@ function BagPicker({ bags, activeBag, disabled }: { bags: Bag[]; activeBag: Bag 
           fontWeight: 700,
           lineHeight: 1.4,
           letterSpacing: '-0.005em',
+          borderRadius: '12px',
+          '&:focus': { borderRadius: '12px' },
+          // Without MUI's underline nothing else shows a keyboard where it is.
+          '&[data-keyboard]': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
         },
       }}
     >

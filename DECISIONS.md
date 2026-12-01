@@ -5608,3 +5608,18 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   is needed, and Stop works at once when reached. A run the new bag screen
   keeps off the screen, and one that starts while a field is typed in, move no
   focus. Escape for Stop (the finding's third idea) is left for the owner.
+## QA fixes: the coach (2026-12-01)
+
+From an exploratory QA run on 0.1.7 (QA-0001, QA-0002, QA-0003, QA-0010 and
+QA-0015).
+
+- **D-QAC-1. The bag picker draws its own keyboard ring.** The header's
+  picker is a native select without MUI's underline, which is the standard
+  field's focus cue; the theme's ring reaches MUI's buttons only. The ring
+  sits on the select itself, the buttons' 2 px in the accent, inside the box
+  so the header cannot cut it. Not by `:focus-visible`: Chromium and WebKit
+  match it on a select after a tap too, and a touch never sees a ring. So
+  `src/ui/chat/keyboardModality.ts` says whether the last thing the barista
+  did was a key or a tap (typing into a field counts as neither). Not in the
+  theme: the bag form's selects are outlined and show focus with their
+  border.

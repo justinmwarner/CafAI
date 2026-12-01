@@ -195,6 +195,29 @@ describe('CoachScreen', () => {
 
   const placeholder = () => screen.getByTestId(TID.composerInput).getAttribute('placeholder');
 
+  it('draws a ring on the bag picker for a keyboard, as every other control has, and none for a tap (D-QAC-1)', async () => {
+    renderCoach(coachStateFor('diff'));
+    const picker = screen.getByTestId(TID.bagPicker);
+    // The outline itself is for a browser to show (e2e/coach-header.spec.ts).
+    const ring = () => picker.hasAttribute('data-keyboard');
+    const user = userEvent.setup();
+    expect(ring()).toBe(false);
+    await user.tab();
+    expect(picker).toHaveFocus();
+    expect(ring()).toBe(true);
+    await user.tab();
+    expect(ring()).toBe(false);
+
+    await user.click(picker);
+    expect(picker).toHaveFocus();
+    expect(ring()).toBe(false);
+    // A key pressed on it then shows where it goes.
+    await user.keyboard('{ArrowDown}');
+    expect(ring()).toBe(true);
+    await user.click(picker);
+    expect(ring()).toBe(false);
+  });
+
   it('invites the taste in the composer only while the open question is about the taste', () => {
     renderCoach(coachStateFor('options-multi'));
     expect(placeholder()).toBe('Tap an answer, or type your own');

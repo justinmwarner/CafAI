@@ -33,6 +33,10 @@ workflow checks against it. Settings > About shows the version you run.
 - **Stop is one Tab away when a shot takes the screen.** From a keyboard, a
   shot or a drink started at the machine puts you on the machine's buttons,
   so Tab is Stop; before, it was the third Tab stop, after Next step.
+### The coach's chat
+
+- **The bag picker shows a ring** when a keyboard reaches it, as every other
+  control does.
 
 ## 0.1.7 (2026-11-13)
 
