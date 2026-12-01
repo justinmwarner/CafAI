@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GatewayError, type MachineSnapshot, type TelemetryState } from '../../api/types.ts';
 import { TID } from '../testIds.ts';
@@ -32,7 +32,11 @@ function groupHead(services: FakeServices = createFakeServices()): FakeServices 
   return services;
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  // Every test starts with a finger, not a key.
+  fireEvent.pointerDown(document.body);
+});
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -288,5 +292,183 @@ describe('MachineRow', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toBe(screen.getByTestId(TID.stopButton));
     act(() => services.telemetry.setState(withState('sleeping', 'idle')));
     expect(screen.getByRole('button', { name: 'Wake' })).toBeEnabled();
+  });
+});
+
+describe('MachineRow from a keyboard', () => {
+  /** Commands whose request answers when the test says. */
+  function slowCommands() {
+    const services = createFakeServices();
+    const answers: (() => void)[] = [];
+    services.decaid.setMachineState = (state) => {
+      services.decaid.calls.push({ method: 'setMachineState', args: [state] });
+      return new Promise<void>((resolve) => answers.push(resolve));
+    };
+    return { services, answer: () => act(async () => answers.shift()?.()) };
+  }
+  /** Enter on the focused control: what a browser does with it, jsdom's button does too. */
+  const press = (key: 'Enter' | ' ' = 'Enter') => {
+    const target = document.activeElement!;
+    act(() => {
+      if (fireEvent.keyDown(target, { key }) && key === 'Enter') fireEvent.click(target, { detail: 0 });
+      if (fireEvent.keyUp(target, { key }) && key === ' ') fireEvent.click(target, { detail: 0 });
+    });
+  };
+  const focus = (id: string) => act(() => screen.getByTestId(id).focus());
+
+  it('keeps the focus on the start through its command, on Stop, and a second Enter stops the run', async () => {
+    for (const [id, state] of [
+      [TID.espressoButton, 'espresso'],
+      [TID.steamButton, 'steam'],
+      [TID.flushButton, 'flush'],
+      [TID.hotWaterButton, 'hotWater'],
+    ] as const) {
+      const { services, answer } = slowCommands();
+      const { unmount } = await renderRow(services);
+      focus(id);
+      press();
+      // In flight: held, with its spinner, and still focused. The others are disabled.
+      const start = screen.getByTestId(id);
+      expect(start).toHaveFocus();
+      expect(start).toBeEnabled();
+      expect(start).toHaveAttribute('aria-disabled', 'true');
+      expect(within(start).getByRole('progressbar')).toBeInTheDocument();
+      press();
+      expect(stateCalls(services), 'a second press sends nothing').toEqual([state]);
+      act(() => services.telemetry.setState(withState(state)));
+      expect(screen.getByTestId(TID.stopButton)).toHaveFocus();
+      expect(screen.getByTestId(TID.stopButton), 'Stop is never held').not.toHaveAttribute('aria-disabled');
+      await answer();
+      expect(screen.getByTestId(TID.stopButton)).toHaveFocus();
+      press();
+      expect(stateCalls(services)).toEqual([state, 'idle']);
+      unmount();
+    }
+  });
+
+  it('the Enter that starts a run never stops it, however long it is held', async () => {
+    const { services } = await renderRow();
+    focus(TID.espressoButton);
+    press();
+    act(() => services.telemetry.setState(withState('espresso')));
+    const stop = screen.getByTestId(TID.stopButton);
+    expect(stop).toHaveFocus();
+    // False: the browser is told not to make a click of it.
+    expect(fireEvent.keyDown(stop, { key: 'Enter', repeat: true })).toBe(false);
+    // A new press does what Stop says.
+    expect(fireEvent.keyDown(stop, { key: 'Enter' })).toBe(true);
+  });
+
+  it('a Space pressed on a start and let go on Stop does not stop what something else started', async () => {
+    const { services } = await renderRow();
+    focus(TID.espressoButton);
+    const node = screen.getByTestId(TID.espressoButton);
+    fireEvent.keyDown(node, { key: ' ' });
+    act(() => services.telemetry.setState(withState('espresso')));
+    expect(fireEvent.keyUp(node, { key: ' ' })).toBe(false);
+    fireEvent.keyDown(node, { key: ' ' });
+    expect(fireEvent.keyUp(node, { key: ' ' })).toBe(true);
+  });
+
+  it('a start that fails keeps the focus, and an Enter still held does not try again', async () => {
+    const services = createFakeServices();
+    services.decaid.failNext('setMachineState', new GatewayError(400, '/api/v1/machine/state/espresso', 'No.', 'block_no_scale'));
+    await renderRow(services);
+    focus(TID.espressoButton);
+    press();
+    await act(async () => {});
+    const start = screen.getByTestId(TID.espressoButton);
+    expect(start).toHaveFocus();
+    expect(start).not.toHaveAttribute('aria-disabled');
+    expect(fireEvent.keyDown(start, { key: 'Enter', repeat: true })).toBe(false);
+    expect(stateCalls(services)).toEqual(['espresso']);
+  });
+
+  it('when the run ends the focus goes to the row itself, never to the start that takes its place', async () => {
+    vi.useFakeTimers();
+    const { services } = await renderRow(createFakeServices({ telemetry: withState('espresso') }));
+    focus(TID.stopButton);
+    press();
+    expect(stateCalls(services)).toEqual(['idle']);
+    act(() => services.telemetry.setState(withState('idle', 'idle')));
+    expect(row()).toHaveFocus();
+    // Not once the hold is over either: a stray Enter starts nothing.
+    act(() => vi.advanceTimersByTime(STARTS_HOLD_MS));
+    expect(row()).toHaveFocus();
+    press();
+    press(' ');
+    expect(stateCalls(services)).toEqual(['idle']);
+  });
+
+  it('and on a group-head machine, whose Stop goes with the run', async () => {
+    const services = groupHead();
+    await renderRow(services);
+    act(() => services.telemetry.setState(withState('espresso')));
+    focus(TID.stopButton);
+    press(' ');
+    act(() => services.telemetry.setState(withState('idle', 'idle')));
+    expect(row()).toHaveFocus();
+  });
+
+  it('Wake keeps the focus while it is sent, and the row has it once the starts are back', async () => {
+    const { services, answer } = slowCommands();
+    services.telemetry.setState(withState('sleeping', 'idle'));
+    await renderRow(services);
+    const wake = screen.getByRole('button', { name: 'Wake' });
+    act(() => wake.focus());
+    press();
+    expect(wake).toHaveFocus();
+    act(() => services.telemetry.setState(withState('idle', 'idle')));
+    await answer();
+    expect(labels()).toEqual(['Espresso', 'Steam', 'Flush', 'Hot water']);
+    expect(row()).toHaveFocus();
+  });
+
+  it('a start the keyboard is on, held by a run something else started, gives the focus to the row', async () => {
+    const { services } = await renderRow();
+    focus(TID.steamButton);
+    fireEvent.keyDown(screen.getByTestId(TID.steamButton), { key: 'Tab' });
+    act(() => services.telemetry.setState(withState('espresso')));
+    expect(row()).toHaveFocus();
+  });
+
+  it('a tap moves no focus: the row never takes it, and the field being typed in keeps it', async () => {
+    const services = createFakeServices({ telemetry: withState('espresso') });
+    renderWithServices(
+      <>
+        <MachineRow />
+        <textarea aria-label="Draft" />
+      </>,
+      services,
+    );
+    await act(async () => {});
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId(TID.stopButton));
+    act(() => services.telemetry.setState(withState('idle', 'idle')));
+    expect(row()).not.toHaveFocus();
+
+    act(() => services.telemetry.setState(withState('espresso')));
+    act(() => screen.getByLabelText('Draft').focus());
+    fireEvent.keyDown(screen.getByLabelText('Draft'), { key: 'Tab' });
+    act(() => services.telemetry.setState(withState('idle', 'idle')));
+    expect(screen.getByLabelText('Draft')).toHaveFocus();
+  });
+
+  it('a start whose request outlasts its run is held like the rest, and the focus goes to the row', async () => {
+    const { services, answer } = slowCommands();
+    await renderRow(services);
+    focus(TID.flushButton);
+    press();
+    act(() => services.telemetry.setState(withState('flush')));
+    act(() => services.telemetry.setState(withState('idle', 'idle')));
+    expect(screen.getByTestId(TID.flushButton)).toBeDisabled();
+    expect(row()).toHaveFocus();
+    await answer();
+    expect(row()).toHaveFocus();
+  });
+
+  it('is not a Tab stop of its own', async () => {
+    await renderRow();
+    expect(row()).toHaveAttribute('tabindex', '-1');
   });
 });

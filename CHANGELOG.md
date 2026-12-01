@@ -25,6 +25,11 @@ workflow checks against it. Settings > About shows the version you run.
   "Scale lost" at once ("No scale" in a shot that never had one), and nothing
   moves the graph while the machine runs: the line with Connect scale comes
   once the run is over. While Connect scale waits, that line says why.
+- **The keyboard keeps its place on the machine's buttons.** Enter on
+  Espresso, Steam, Flush or Hot water leaves you on Stop, and Sleep on Wake;
+  before, every one of them left you nowhere on the page. Holding a key down
+  sends one command, and when a run ends no key press starts another by
+  accident.
 
 ## 0.1.7 (2026-11-13)
 

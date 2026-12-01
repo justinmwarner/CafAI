@@ -223,3 +223,103 @@ test.describe('the live view holds still', () => {
     await expect(machineRow(page).getByTestId(TID.stopButton)).toBeEnabled();
   });
 });
+
+/**
+ * From a keyboard the focus stays on the machine's buttons: on the one
+ * pressed, through its command and onto the one that takes its place. In a
+ * browser, as only a browser moves the focus off a disabled button and makes
+ * clicks of a key held down.
+ */
+test.describe('the machine from a keyboard', () => {
+  const commands = (page: Page) => page.evaluate(() => [...(window as CafaiMockWindow).__CAFAI_MOCK__!.state.machineCommands]);
+  /** The focus on a control, as Tab leaves it: a key was the last thing pressed. */
+  async function tabTo(page: Page, target: Locator): Promise<void> {
+    await page.keyboard.press('Tab');
+    await target.focus();
+    await expect(target).toBeFocused();
+  }
+
+  test('a run and its Stop from one place: Enter starts it, Enter stops it, and no Enter after that starts another', async ({ page }) => {
+    await openApp(page, '#/', 1);
+    const row = machineRow(page);
+    for (const [id, state] of [
+      [TID.steamButton, 'steam'],
+      [TID.flushButton, 'flush'],
+      [TID.hotWaterButton, 'hotWater'],
+      [TID.espressoButton, 'espresso'],
+    ] as const) {
+      const before = (await commands(page)).length;
+      const sent = async () => (await commands(page)).slice(before);
+      await expect(row.getByTestId(id)).toBeEnabled();
+      await tabTo(page, row.getByTestId(id));
+      // Held down: the browser repeats it, through the button's change into Stop.
+      await page.keyboard.down('Enter');
+      const stop = row.getByTestId(TID.stopButton);
+      await expect(stop).toBeFocused();
+      for (let i = 0; i < 5; i += 1) await page.keyboard.down('Enter');
+      await page.keyboard.up('Enter');
+      expect(await sent()).toEqual([state]);
+      // The keyboard's ring.
+      expect(await stop.evaluate((button) => getComputedStyle(button).outlineStyle)).toBe('solid');
+      await page.keyboard.press('Enter');
+      await expect.poll(sent).toEqual([state, 'idle']);
+      await expect(row).toBeFocused();
+      // Once the starts are back, too.
+      await expect(row.getByTestId(id)).toBeEnabled();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Space');
+      await expect(row).toBeFocused();
+      expect(await sent()).toEqual([state, 'idle']);
+      // And Tab goes on into the row.
+      await page.keyboard.press('Tab');
+      await expect(row.getByTestId(TID.espressoButton)).toBeFocused();
+    }
+  });
+
+  test('Space works the same way', async ({ page }) => {
+    await openApp(page, '#/', 1);
+    const row = machineRow(page);
+    await tabTo(page, row.getByTestId(TID.flushButton));
+    await page.keyboard.press('Space');
+    await expect(row.getByTestId(TID.stopButton)).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(row).toBeFocused();
+    expect((await commands(page)).slice(-2)).toEqual(['flush', 'idle']);
+  });
+
+  test("a tap draws no ring and gives the row no focus", async ({ page }) => {
+    await openApp(page, '#/', 1);
+    const row = machineRow(page);
+    await row.getByTestId(TID.flushButton).tap();
+    const stop = row.getByTestId(TID.stopButton);
+    await expect(stop).toBeEnabled();
+    expect(await stop.evaluate((button) => getComputedStyle(button).outlineStyle)).toBe('none');
+    await stop.tap();
+    await expect(row.getByTestId(TID.flushButton)).toBeEnabled();
+    await expect(row).not.toBeFocused();
+    expect(await row.evaluate((group) => getComputedStyle(group).outlineStyle)).toBe('none');
+  });
+
+  test('Sleep and Wake on the stats card keep the focus', async ({ page }) => {
+    await openApp(page, '#/', 1);
+    const button = page.getByTestId(TID.sleepWakeButton);
+    await tabTo(page, button);
+    await page.keyboard.press('Enter');
+    await expect(machineRow(page).getByRole('button', { name: 'Wake' })).toBeVisible();
+    await expect(button).toHaveAccessibleName('Wake');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAccessibleName('Sleep');
+    await expect(button).toBeFocused();
+  });
+
+  test("the row's Wake hands the focus to the row", async ({ page }) => {
+    await openApp(page, '#/', 1);
+    await page.getByTestId(TID.sleepWakeButton).click();
+    const wake = machineRow(page).getByRole('button', { name: 'Wake' });
+    await tabTo(page, wake);
+    await page.keyboard.press('Enter');
+    await expect(machineRow(page).getByTestId(TID.espressoButton)).toBeEnabled();
+    await expect(machineRow(page)).toBeFocused();
+  });
+});

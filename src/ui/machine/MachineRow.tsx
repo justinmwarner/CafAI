@@ -17,18 +17,26 @@
  * wakes the starts are held, and a second tap meant for Stop or Wake starts
  * nothing.
  *
+ * From a keyboard the focus stays on the button pressed, through its command
+ * and onto Stop (CommandButton.tsx). When the row takes the focused button
+ * away (Stop and Wake turn into held starts, a run started elsewhere holds
+ * the starts) the row itself has the focus, not the button in the place: a
+ * key pressed there does nothing, so a stray one never starts the machine,
+ * and Tab goes on into the row.
+ *
  * A failure has no room here: MachineAlerts shows it under the top bar.
  */
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Button, { type ButtonProps } from '@mui/material/Button';
 import AirRounded from '@mui/icons-material/AirRounded';
 import CoffeeRounded from '@mui/icons-material/CoffeeRounded';
 import ShowerRounded from '@mui/icons-material/ShowerRounded';
 import StopRounded from '@mui/icons-material/StopRounded';
 import WaterDropRounded from '@mui/icons-material/WaterDropRounded';
 import WbSunnyRounded from '@mui/icons-material/WbSunnyRounded';
+import { isFocusLost, isKeyboardSession } from '../a11y/keyboardModality.ts';
 import { TID } from '../testIds.ts';
+import { CommandButton, type CommandButtonProps } from './CommandButton.tsx';
 import type { StartCommand } from './commands.ts';
 import { useMachineCommands } from './useMachineCommands.ts';
 
@@ -108,7 +116,7 @@ const ICON_SX = {
   '& .MuiSvgIcon-root': { fontSize: 22 },
 } as const;
 
-interface RowButtonProps extends Omit<ButtonProps, 'children' | 'sx'> {
+interface RowButtonProps extends Omit<CommandButtonProps, 'actionName' | 'children' | 'sx'> {
   icons: boolean;
   label: string;
   icon: ReactNode;
@@ -119,7 +127,8 @@ interface RowButtonProps extends Omit<ButtonProps, 'children' | 'sx'> {
 
 function RowButton({ icons, label, icon, testId, bold = false, ...props }: RowButtonProps) {
   return (
-    <Button
+    <CommandButton
+      actionName={label}
       data-testid={testId}
       // Icons alone: the label is the button's name.
       aria-label={icons ? label : undefined}
@@ -128,7 +137,7 @@ function RowButton({ icons, label, icon, testId, bold = false, ...props }: RowBu
     >
       {icon}
       {icons ? null : <span>{label}</span>}
-    </Button>
+    </CommandButton>
   );
 }
 
@@ -142,6 +151,36 @@ const visuallyHidden = {
   whiteSpace: 'nowrap',
 } as const;
 
+/**
+ * The row, with the focus, when a key was on one of its buttons and the row
+ * has taken that button away or disabled it, which would leave the focus on
+ * the page's body. Only for a keyboard: a finger's focus goes as it always
+ * has.
+ */
+function useKeepsFocus() {
+  const row = useRef<HTMLDivElement>(null);
+  const focused = useRef<Element | null>(null);
+  const usable = (element: Element) => element.isConnected && !(element as Partial<HTMLButtonElement>).disabled;
+  // Before paint, and before the browser has noticed that the button cannot hold the focus.
+  useLayoutEffect(() => {
+    const last = focused.current;
+    if (last === null || usable(last)) return;
+    focused.current = null;
+    if (isKeyboardSession() && isFocusLost()) row.current?.focus({ preventScroll: true });
+  });
+  return {
+    ref: row,
+    tabIndex: -1,
+    onFocus: (event: FocusEvent) => {
+      focused.current = event.target;
+    },
+    // The barista moved on; a button that lost the focus by being disabled or removed is the row's to see to.
+    onBlur: (event: FocusEvent) => {
+      if (usable(event.target)) focused.current = null;
+    },
+  };
+}
+
 export interface MachineRowProps {
   /** Icons only, for a phone's top bar; otherwise each icon over its label. */
   icons?: boolean;
@@ -153,6 +192,8 @@ export function MachineRow({ icons = false }: MachineRowProps) {
   const asleep = state === 'sleeping';
   const held = useHeldFor(model.running || asleep, STARTS_HOLD_MS);
   const stopHere = model.running ? stopPlace(state) : null;
+  const keepsFocus = useKeepsFocus();
+  const busy = pending !== null;
 
   // Keyed as the start it replaces, so it is that very button, changed.
   const stopButton = (key: string) => (
@@ -165,6 +206,9 @@ export function MachineRow({ icons = false }: MachineRowProps) {
       variant="contained"
       color="error"
       bold
+      // Never held behind a command, its own included.
+      busy={false}
+      pending={false}
       disabled={!model.stopEnabled}
       onClick={stop}
     />
@@ -181,7 +225,8 @@ export function MachineRow({ icons = false }: MachineRowProps) {
         icon={<WbSunnyRounded />}
         color="inherit"
         disabled={!model.sleepWake.enabled}
-        loading={pending === model.sleepWake.command}
+        busy={busy}
+        pending={pending === model.sleepWake.command}
         onClick={sleepWake}
       />
     );
@@ -203,7 +248,9 @@ export function MachineRow({ icons = false }: MachineRowProps) {
           testId={spec.testId}
           color="inherit"
           disabled={!model.startsEnabled || held}
-          loading={pending === spec.command}
+          busy={busy}
+          // Back from Stop, a start whose request is still out is held like the rest.
+          pending={pending === spec.command && !held}
           aria-describedby={reason ? reasonId : undefined}
           onClick={() => start(spec.command)}
         />
@@ -217,7 +264,17 @@ export function MachineRow({ icons = false }: MachineRowProps) {
       aria-label="Machine"
       data-testid={TID.machineRow}
       data-icons={icons ? 'true' : undefined}
-      sx={{ flex: 'none', display: 'flex', alignItems: 'center', gap: '2px' }}
+      {...keepsFocus}
+      sx={(theme) => ({
+        flex: 'none',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '2px',
+        // The theme's ring, for the row as for the buttons in it.
+        outline: 'none',
+        borderRadius: `${theme.shape.borderRadius}px`,
+        '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+      })}
     >
       {buttons}
       {reason && (

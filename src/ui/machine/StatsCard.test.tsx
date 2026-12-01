@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Profiler } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { normalizeProfile } from '../../../mock/decaid/profiles.ts';
 import type { MachineFrame, TelemetryState } from '../../api/types.ts';
@@ -254,6 +254,50 @@ describe('StatsCard: Tare and Sleep', () => {
     await act(async () => release());
     expect(inCard(TID.sleepWakeButton)).toBeEnabled();
     expect(inCard(TID.tareButton)).toBeEnabled();
+  });
+
+  it('Sleep keeps the keyboard focus through its command and as Wake, and Tare through its own', async () => {
+    const services = createFakeServices();
+    const answers: (() => void)[] = [];
+    const slow = (method: string) => (...args: unknown[]) => {
+      services.decaid.calls.push({ method, args });
+      return new Promise<void>((resolve) => answers.push(resolve));
+    };
+    services.decaid.setMachineState = slow('setMachineState');
+    services.decaid.tareScale = slow('tareScale');
+    await renderCard(services);
+    const answer = () => act(async () => answers.shift()!());
+    const press = () => act(() => void fireEvent.click(document.activeElement!, { detail: 0 }));
+
+    act(() => inCard(TID.tareButton).focus());
+    press();
+    expect(inCard(TID.tareButton)).toHaveFocus();
+    expect(inCard(TID.tareButton)).toBeEnabled();
+    expect(inCard(TID.tareButton)).toHaveAttribute('aria-disabled', 'true');
+    press();
+    expect(calls(services, 'tareScale')).toHaveLength(1);
+    expect(inCard(TID.sleepWakeButton), 'one command at a time').toBeDisabled();
+    await answer();
+    expect(inCard(TID.tareButton)).toHaveFocus();
+    expect(inCard(TID.tareButton)).not.toHaveAttribute('aria-disabled');
+
+    act(() => inCard(TID.sleepWakeButton).focus());
+    press();
+    // Asleep before the request has answered, as the socket may be first.
+    act(() => services.telemetry.setState(SLEEPING));
+    expect(inCard(TID.sleepWakeButton)).toHaveFocus();
+    press();
+    await answer();
+    expect(stateCalls(services)).toEqual(['sleeping']);
+    const wake = within(card()).getByRole('button', { name: 'Wake' });
+    expect(wake).toHaveFocus();
+    // The Enter that sent it to sleep, still held, does not wake it.
+    expect(fireEvent.keyDown(wake, { key: 'Enter', repeat: true })).toBe(false);
+    press();
+    expect(stateCalls(services)).toEqual(['sleeping', 'idle']);
+    act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
+    await answer();
+    expect(within(card()).getByRole('button', { name: 'Sleep' })).toHaveFocus();
   });
 
   it('shows no failure of its own: the alert under the top bar does', async () => {

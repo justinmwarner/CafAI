@@ -15,7 +15,6 @@
  */
 import { useId, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import BedtimeRounded from '@mui/icons-material/BedtimeRounded';
@@ -23,6 +22,7 @@ import WbSunnyRounded from '@mui/icons-material/WbSunnyRounded';
 import { useTelemetry } from '../../app/services.tsx';
 import { CareDueLine } from '../care/CareDueLine.tsx';
 import { TID } from '../testIds.ts';
+import { CommandButton } from './CommandButton.tsx';
 import { isHeatingUp } from './format.ts';
 import { LoadedProfile } from './LoadedProfile.tsx';
 import { ConnectionRow, MachineReadouts, StateLine } from './MachineStatus.tsx';
@@ -73,39 +73,44 @@ function CardButtons({ narrow }: { narrow: boolean }) {
   const { model, pending, sleepWake, tare } = useMachineCommands();
   const tareHintId = useId();
   const { label, command, enabled } = model.sleepWake;
+  const busy = pending !== null;
   const icon = label === 'Wake' ? <WbSunnyRounded /> : <BedtimeRounded />;
   return (
     <Box sx={{ flex: 'none', display: 'flex', gap: 1, ml: 'auto' }}>
-      <Button
+      <CommandButton
+        actionName="Tare"
         data-testid={TID.tareButton}
         variant="tonal"
         disabled={!model.tareEnabled}
-        loading={pending === 'tare'}
+        busy={busy}
+        pending={pending === 'tare'}
         aria-describedby={model.tareReason ? tareHintId : undefined}
         onClick={tare}
         // A little narrower on a phone (still wider than a touch target), so the profile's title keeps its room.
         sx={narrow ? { minWidth: 0, px: 1.5 } : { px: 2 }}
       >
         Tare
-      </Button>
+      </CommandButton>
       {model.tareReason && (
         <Box component="span" id={tareHintId} sx={visuallyHidden}>
           {model.tareReason}
         </Box>
       )}
-      <Button
+      <CommandButton
+        actionName={label}
         data-testid={TID.sleepWakeButton}
         variant="tonal"
         // Its icon alone on a phone: the label is its name.
         aria-label={narrow ? label : undefined}
         disabled={!enabled}
-        loading={pending === command}
+        busy={busy}
+        pending={pending === command}
         startIcon={narrow ? undefined : icon}
         onClick={sleepWake}
         sx={narrow ? { minWidth: 48, px: 0 } : { px: 2 }}
       >
         {narrow ? icon : label}
-      </Button>
+      </CommandButton>
     </Box>
   );
 }

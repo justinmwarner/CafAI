@@ -5573,3 +5573,26 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
     place of the ones telling you to tap it, so the strip grows no line.
   - A machine that disconnects mid-shot still has its alert in the flow: the
     run is no longer known to be on.
+
+- **D-QAM-3. A command keeps the keyboard's focus, and a start never gets it
+  by itself.** The pressed button went natively `disabled` while its command
+  was in flight, and a browser then drops the focus to the page. It is now
+  held with `aria-disabled` (`CommandButton.tsx`; the machine row, Tare, Sleep
+  and Wake), so the focus never leaves: no focus is moved for it, and a tap
+  sees no difference. MUI's `loading` would disable the button, so the spinner
+  is drawn by it. The others are still disabled.
+  - Stop takes the start's own node, focused. So one press of a key is one
+    command: the auto-repeat of Enter (a click each, in a browser) is refused,
+    and so is a Space that went down on one action and up on another. A failed
+    start keeps the focus too, and the same rule keeps a held Enter from
+    trying again.
+  - When a run ends Stop turns back into a start, held for a second. There
+    the focus goes to the row (`tabIndex` -1, the group "Machine"), not to the
+    start: after the hold a stray Enter would pull a shot. The same when Wake
+    turns into the starts, and when a run begun elsewhere holds the start the
+    focus is on.
+  - Only in a keyboard session (`src/ui/a11y/keyboardModality.ts`): the last
+    thing pressed was a key, outside a text field or Tab. A key in a field
+    says nothing, as an on-screen keyboard sends keys too.
+  - A Tab within the second the starts are held passes them by, to Decaid
+    settings, as disabled buttons are no Tab stops; Shift+Tab comes back.
