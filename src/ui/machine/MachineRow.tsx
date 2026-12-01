@@ -22,7 +22,9 @@
  * away (Stop and Wake turn into held starts, a run started elsewhere holds
  * the starts) the row itself has the focus, not the button in the place: a
  * key pressed there does nothing, so a stray one never starts the machine,
- * and Tab goes on into the row.
+ * and Tab goes on into the row. So it does when a run's view comes up with
+ * the focus on nothing (it started at the machine, or the view hid what had
+ * it): Tab is Stop then, and the app has put no key on Stop itself.
  *
  * A failure has no room here: MachineAlerts shows it under the top bar.
  */
@@ -154,10 +156,11 @@ const visuallyHidden = {
 /**
  * The row, with the focus, when a key was on one of its buttons and the row
  * has taken that button away or disabled it, which would leave the focus on
- * the page's body. Only for a keyboard: a finger's focus goes as it always
+ * the page's body; and when the view of a run (`runView`) comes up with the
+ * focus on nothing. Only for a keyboard: a finger's focus goes as it always
  * has.
  */
-function useKeepsFocus() {
+function useKeepsFocus(runView: string | null) {
   const row = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
   const usable = (element: Element) => element.isConnected && !(element as Partial<HTMLButtonElement>).disabled;
@@ -168,6 +171,10 @@ function useKeepsFocus() {
     focused.current = null;
     if (isKeyboardSession() && isFocusLost()) row.current?.focus({ preventScroll: true });
   });
+  // Whichever comes first, the run or its view: the app switches to it a moment after the machine starts.
+  useEffect(() => {
+    if (runView !== null && isKeyboardSession() && isFocusLost()) row.current?.focus({ preventScroll: true });
+  }, [runView]);
   return {
     ref: row,
     tabIndex: -1,
@@ -184,15 +191,17 @@ function useKeepsFocus() {
 export interface MachineRowProps {
   /** Icons only, for a phone's top bar; otherwise each icon over its label. */
   icons?: boolean;
+  /** The shot's or the drink's view on screen, over the coach; null for none. */
+  view?: string | null;
 }
 
-export function MachineRow({ icons = false }: MachineRowProps) {
+export function MachineRow({ icons = false, view = null }: MachineRowProps) {
   const { model, state, pending, start, stop, sleepWake } = useMachineCommands();
   const reasonId = useId();
   const asleep = state === 'sleeping';
   const held = useHeldFor(model.running || asleep, STARTS_HOLD_MS);
   const stopHere = model.running ? stopPlace(state) : null;
-  const keepsFocus = useKeepsFocus();
+  const keepsFocus = useKeepsFocus(model.running ? view : null);
   const busy = pending !== null;
 
   // Keyed as the start it replaces, so it is that very button, changed.

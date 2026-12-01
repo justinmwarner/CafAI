@@ -30,6 +30,9 @@ workflow checks against it. Settings > About shows the version you run.
   before, every one of them left you nowhere on the page. Holding a key down
   sends one command, and when a run ends no key press starts another by
   accident.
+- **Stop is one Tab away when a shot takes the screen.** From a keyboard, a
+  shot or a drink started at the machine puts you on the machine's buttons,
+  so Tab is Stop; before, it was the third Tab stop, after Next step.
 
 ## 0.1.7 (2026-11-13)
 

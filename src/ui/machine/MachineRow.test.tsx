@@ -472,3 +472,82 @@ describe('MachineRow from a keyboard', () => {
     expect(row()).toHaveAttribute('tabindex', '-1');
   });
 });
+
+describe('MachineRow: Stop as the first Tab stop once the app shows a run', () => {
+  async function renderView(view: string | null, services = createFakeServices()) {
+    const ui = (shown: string | null) => (
+      <>
+        <MachineRow view={shown} />
+        <div data-testid="pane" style={{ visibility: shown === null ? 'visible' : 'hidden' }}>
+          <button>Card</button>
+        </div>
+        <textarea aria-label="Draft" />
+      </>
+    );
+    const result = renderWithServices(ui(view), services);
+    await act(async () => {});
+    return { ...result, show: (next: string | null) => result.rerenderWith(ui(next)) };
+  }
+  const tab = () => fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+
+  it('a run that starts with nothing focused gives the row the focus, so Tab is Stop and no key has stopped it', async () => {
+    const { services, show } = await renderView(null);
+    tab();
+    act(() => services.telemetry.setState(withState('espresso')));
+    show('shot');
+    expect(row()).toHaveFocus();
+    const user = userEvent.setup();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(stateCalls(services)).toEqual([]);
+    await user.tab();
+    expect(screen.getByTestId(TID.stopButton)).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(stateCalls(services)).toEqual(['idle']);
+  });
+
+  it('whichever comes first, the view or Stop', async () => {
+    const { services, show } = await renderView(null);
+    tab();
+    show('shot');
+    expect(row()).not.toHaveFocus();
+    act(() => services.telemetry.setState(withState('espresso')));
+    expect(row()).toHaveFocus();
+  });
+
+  it('takes it from a control the view has hidden, never from one on screen or a field', async () => {
+    const { services, show } = await renderView(null);
+    act(() => screen.getByRole('button', { name: 'Card' }).focus());
+    tab();
+    act(() => services.telemetry.setState(withState('steam')));
+    expect(row(), 'no view over the screen yet').not.toHaveFocus();
+    show('steam');
+    expect(row()).toHaveFocus();
+    cleanup();
+
+    const typing = await renderView(null);
+    act(() => screen.getByLabelText('Draft').focus());
+    tab();
+    act(() => typing.services.telemetry.setState(withState('espresso')));
+    typing.show('shot');
+    expect(screen.getByLabelText('Draft')).toHaveFocus();
+  });
+
+  it('never after a tap', async () => {
+    const { services, show } = await renderView(null);
+    tab();
+    fireEvent.pointerDown(document.body);
+    act(() => services.telemetry.setState(withState('espresso')));
+    show('shot');
+    expect(row()).not.toHaveFocus();
+  });
+
+  it('leaves the focus on Stop when the keyboard started the run', async () => {
+    const { services, show } = await renderView(null);
+    act(() => screen.getByTestId(TID.espressoButton).focus());
+    tab();
+    act(() => services.telemetry.setState(withState('espresso')));
+    show('shot');
+    expect(screen.getByTestId(TID.stopButton)).toHaveFocus();
+  });
+});

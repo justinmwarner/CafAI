@@ -322,4 +322,45 @@ test.describe('the machine from a keyboard', () => {
     await expect(machineRow(page).getByTestId(TID.espressoButton)).toBeEnabled();
     await expect(machineRow(page)).toBeFocused();
   });
+
+  test('a shot started on the machine takes the screen, and Tab is Stop', async ({ page }) => {
+    await openApp(page, '#/', 1);
+    const row = machineRow(page);
+    // Somewhere in the coach's pane, which the shot hides.
+    await page.keyboard.press('Tab');
+    await page.getByTestId(TID.sleepWakeButton).focus();
+    await pullShotOnMachine(page);
+    await expect(page).toHaveURL(/#\/shot$/);
+    await expect(row).toBeFocused();
+    // Nothing a stray key does here stops the shot.
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
+    const before = await commands(page);
+    expect(before).not.toContain('idle');
+    await page.keyboard.press('Tab');
+    await expect(row.getByTestId(TID.stopButton)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await commands(page)).at(-1)).toBe('idle');
+  });
+
+  test('after a tap the same shot moves no focus', async ({ page }) => {
+    await openApp(page, '#/', 1);
+    await page.keyboard.press('Tab');
+    await page.getByTestId(TID.machineState).tap();
+    await pullShotOnMachine(page);
+    await expect(page).toHaveURL(/#\/shot$/);
+    await expect(machineRow(page).getByTestId(TID.stopButton)).toBeVisible();
+    await expect(machineRow(page)).not.toBeFocused();
+  });
+
+  test('typing keeps the field: the shot takes neither the screen nor the focus', async ({ page }) => {
+    await loadFirstVersion(page);
+    const composer = await composerField(page);
+    await page.keyboard.press('Tab');
+    await composer.focus();
+    await page.keyboard.type('a bit sour');
+    await pullShotOnMachine(page);
+    await expect(machineRow(page).getByTestId(TID.stopButton)).toBeVisible();
+    await expect(composer).toBeFocused();
+  });
 });

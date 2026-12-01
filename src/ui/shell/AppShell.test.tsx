@@ -373,6 +373,14 @@ describe('AppShell on a tablet: the shot', () => {
     }
   });
 
+  it('in a keyboard session a run the app shows gives the machine row the focus, so Stop is the next Tab stop', () => {
+    const { services } = renderShell({ name: 'shot' });
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => services.telemetry.setState({ machine: sample(0).machine }));
+    expect(screen.getByTestId(TID.machineRow)).toHaveFocus();
+    fireEvent.pointerDown(document.body);
+  });
+
   it('keeps the tablet layout while a text field has focus (an on-screen keyboard shortens the window), and while the keyboard closes', () => {
     setViewport(962, 602);
     renderShell();

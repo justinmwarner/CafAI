@@ -60,7 +60,7 @@ import { useScaleRevive } from '../machine/useScaleRevive.ts';
 import { dismissEngineWarning, engineWarning, isEngineWarningDismissed, readEngineCheck } from '../platform/engineCheck.ts';
 import { watchSafeArea } from '../platform/safeArea.ts';
 import { useHeartbeatOnInteraction } from '../platform/useHeartbeatOnInteraction.ts';
-import { placeOf, type Route, type RouteName } from '../router.ts';
+import { placeOf, routeHref, type Route, type RouteName } from '../router.ts';
 import { SaverOverlay } from '../saver/SaverOverlay.tsx';
 import { TID } from '../testIds.ts';
 import type { RunKind } from './bagSetup.ts';
@@ -350,6 +350,8 @@ interface TopBarProps {
   route: Route;
   onNavigate: (route: Route) => void;
   host: HostEnvironment;
+  /** The shot's or the drink's view over the coach; null for none. */
+  view: string | null;
   /** Beside the rail: the bar reaches over the rail's inset to the screen's edge. */
   insetLeft: boolean;
 }
@@ -364,7 +366,7 @@ interface TopBarProps {
  * Nothing guards it: the tap guard covers the main pane only, so Stop takes
  * a tap the moment it appears.
  */
-function TopBar({ phone, route, onNavigate, host, insetLeft }: TopBarProps) {
+function TopBar({ phone, route, onNavigate, host, view, insetLeft }: TopBarProps) {
   return (
     <Box
       component="header"
@@ -396,7 +398,7 @@ function TopBar({ phone, route, onNavigate, host, insetLeft }: TopBarProps) {
       )}
       <Box sx={{ flex: '1 1 auto' }} />
       {/* Fourth in the bar in both layouts: the same row, its icons alone on a phone. */}
-      <MachineRow icons={phone} />
+      <MachineRow icons={phone} view={view} />
       {phone ? null : <Box sx={{ flex: 'none', width: '1px', height: 30, mx: 0.5, bgcolor: 'divider' }} />}
       <DecaidSettingsButton host={host} />
       {phone ? <PhoneExitButton host={host} /> : <ExitButton host={host} />}
@@ -671,7 +673,7 @@ function Shell({ route, onNavigate, children }: AppShellProps) {
         pl: rail ? 0 : 'var(--safe-left, 0px)',
       }}
     >
-      <TopBar phone={phone} route={route} onNavigate={onNavigate} host={host} insetLeft={rail} />
+      <TopBar phone={phone} route={route} onNavigate={onNavigate} host={host} view={overlay === null ? null : routeHref(route)} insetLeft={rail} />
       {/* Right under the bar, over the whole width: what keeps the machine from working, while it lasts. */}
       <MachineAlerts liveView={overlay !== null} />
       <EngineWarning />

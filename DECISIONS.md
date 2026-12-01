@@ -5596,3 +5596,15 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
     says nothing, as an on-screen keyboard sends keys too.
   - A Tab within the second the starts are held passes them by, to Decaid
     settings, as disabled buttons are no Tab stops; Shift+Tab comes back.
+
+- **D-QAM-4. A run the app shows gives the machine row the focus, not Stop.**
+  A shot started at the machine switched the screen and left the keyboard in
+  the main pane, hidden or gone, so Tab met Next step first and Stop third. In
+  a keyboard session, with the focus on nothing usable, the row now takes it
+  as the run's view comes up, so the next Tab is Stop (the only enabled button
+  in it). Focusing Stop itself would save that Tab, and was turned down: the
+  barista did not put the focus there, and a Space meant for the chat a moment
+  before would end a shot that cannot be taken up again. So no guard on Stop
+  is needed, and Stop works at once when reached. A run the new bag screen
+  keeps off the screen, and one that starts while a field is typed in, move no
+  focus. Escape for Stop (the finding's third idea) is left for the owner.
