@@ -1,5 +1,5 @@
 /**
- * Reading a number typed in Settings (D-QAS-1). The numeric keyboard of some
+ * Reading a number typed in Settings (D-QAS-1, D-QAS-2). The numeric keyboard of some
  * locales offers only a comma, so a comma can be a decimal point; a reading
  * that is a guess is no reading, and the field says so rather than act on it.
  */
@@ -24,4 +24,17 @@ export function readDollars(text: string): number | 'none' | 'invalid' {
 /** Figures past what a number holds are not a budget. */
 function finite(value: number): number | 'invalid' {
   return Number.isFinite(value) ? value : 'invalid';
+}
+
+/**
+ * A stepper's value as typed, or null when it is not a number: plain figures,
+ * with a decimal point or, in a field that takes decimals, a comma for one.
+ * In a whole-number field a comma could be thousands, so it is not read.
+ */
+export function readFigure(text: string, integer: boolean): number | null {
+  const trimmed = text.trim();
+  const shape = integer ? /^-?(\d+(\.\d*)?|\.\d+)$/ : /^-?(\d+([.,]\d*)?|[.,]\d+)$/;
+  if (!shape.test(trimmed)) return null;
+  const value = Number(trimmed.replace(',', '.'));
+  return Number.isFinite(value) ? value : null;
 }

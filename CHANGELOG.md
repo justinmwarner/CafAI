@@ -12,6 +12,9 @@ workflow checks against it. Settings > About shows the version you run.
   is now 7.5, rounded to $8 as before. "1,000" is still a thousand. An
   amount CafAI cannot read, or could read two ways, such as "1.000", leaves
   the budget as it was and says so.
+- **The drinks' fields take a decimal comma and Enter.** "1,2" in a flow is
+  1.2, and Enter sends what you typed. A value CafAI cannot read is not
+  sent, and the field says so.
 
 ## 0.1.7 (2026-11-13)
 

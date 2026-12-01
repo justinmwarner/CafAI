@@ -5510,3 +5510,20 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   Only an empty field means no budget. Rounding to whole dollars and the
   range stay, so "7,5" is $8. Why: the cap is what warns, and pauses, so a
   guess must never raise or lift it.
+- **D-QAS-2. A drink's stepper reads a decimal comma, sends on Enter, and
+  says when it could not read what was typed.** The steppers of
+  `DrinkFields.tsx` (Settings > Drinks, the drinks' views, and the two
+  beside them that are CafAI's and Decaid's times) put an unreadable value
+  back without a word, "1,2" among them, and sent only when the field was
+  left. A comma is now a decimal point in the fields that take decimals (the
+  three flows), as in the grinder's step and the TDS. In a whole-number
+  field it could be thousands, so it is not read. Enter sends at once, and
+  leaving the field after it sends nothing more. What cannot be read sends
+  nothing, on Enter, on leaving or on Up and Down (which stepped from the
+  old value before), and the note under the field says so with a value to
+  type like, until something is typed or stepped, or a save fails. A
+  cleared field goes back quietly: nothing was typed. It is also no longer
+  sent: clearing a field whose value was outside CafAI's range clamped that
+  value and sent it. An exponent ("1e1") is no longer read. Why: these
+  values go to the machine, so one nobody meant must never be sent, and one
+  that was not sent must not look as if it was.

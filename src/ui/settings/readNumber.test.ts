@@ -1,7 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { readDollars } from './readNumber.ts';
+import { readDollars, readFigure } from './readNumber.ts';
 
 const NBSP = String.fromCharCode(0xa0);
+
+describe('readFigure', () => {
+  const READS: ReadonlyArray<[string, boolean, number]> = [
+    ['1.2', false, 1.2],
+    ['1,2', false, 1.2],
+    [' 1,25 ', false, 1.25],
+    [',8', false, 0.8],
+    ['.8', false, 0.8],
+    ['1,', false, 1],
+    ['1.', false, 1],
+    ['45', false, 45],
+    ['-1', false, -1],
+    ['45', true, 45],
+    ['75.6', true, 75.6],
+  ];
+  for (const [text, integer, value] of READS) {
+    it(`reads ${JSON.stringify(text)} as ${value} in ${integer ? 'a whole' : 'a decimal'} field`, () => expect(readFigure(text, integer)).toBe(value));
+  }
+
+  const REFUSED: ReadonlyArray<[string, boolean]> = [
+    ['', false],
+    ['abc', false],
+    ['1,2,3', false],
+    ['1.2.3', false],
+    ['1,2.3', false],
+    ['1 2', false],
+    ['1.2 ml', false],
+    [',', false],
+    ['.', false],
+    ['-', false],
+    ['1e1', false],
+    ['0x1', false],
+    ['Infinity', false],
+    ['9'.repeat(400), false],
+    // A whole field's comma could be thousands.
+    ['75,6', true],
+    ['1,000', true],
+  ];
+  for (const [text, integer] of REFUSED) {
+    it(`does not read ${JSON.stringify(text.slice(0, 12))} in ${integer ? 'a whole' : 'a decimal'} field`, () => expect(readFigure(text, integer)).toBeNull());
+  }
+});
 
 describe('readDollars', () => {
   const READS: ReadonlyArray<[string, number]> = [

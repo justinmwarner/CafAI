@@ -416,13 +416,127 @@ describe('DrinksGroup edits', () => {
     expect(field('Steam time')).toHaveValue('55');
   });
 
-  it('typing an unparseable value reverts to what is on screen, without writing', async () => {
+  it('reads a typed comma as a decimal point in a flow, when the field is left, on Enter and with the arrows', async () => {
     const { updateWorkflow } = renderDrink();
-    const input = await findField('Flush time');
+    const input = await findField('Steam flow');
+    await userEvent.clear(input);
+    await userEvent.type(input, '1,2');
+    await userEvent.tab();
+    await waitFor(() => expect(input).toHaveValue('1.2'));
+    expect(updateWorkflow.mock.calls.at(-1)?.[0]).toEqual({ steamSettings: { flow: 1.2 } });
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '1,5{Enter}');
+    expect(updateWorkflow.mock.calls.at(-1)?.[0]).toEqual({ steamSettings: { flow: 1.5 } });
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '2,0{ArrowUp}');
+    expect(updateWorkflow.mock.calls.at(-1)?.[0]).toEqual({ steamSettings: { flow: 2.1 } });
+    expect(updateWorkflow).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Enter sends what was typed, once: leaving the field after it sends nothing more', async () => {
+    const { updateWorkflow } = renderDrink();
+    const input = await findField('Steam time');
+    await userEvent.clear(input);
+    await userEvent.type(input, '45{Enter}');
+    expect(updateWorkflow).toHaveBeenCalledTimes(1);
+    expect(updateWorkflow.mock.calls[0]?.[0]).toEqual({ steamSettings: { duration: 45 } });
+    expect(input).toHaveFocus();
+    await waitFor(() => expect(input).toHaveAttribute('aria-valuenow', '45'));
+    await userEvent.keyboard('{Enter}');
+    await userEvent.tab();
+    expect(input).toHaveValue('45');
+    expect(updateWorkflow).toHaveBeenCalledTimes(1);
+
+    // Held to its range on Enter too, and once.
+    await userEvent.clear(input);
+    await userEvent.type(input, '999{Enter}');
+    await waitFor(() => expect(input).toHaveValue('120'));
+    await userEvent.tab();
+    expect(updateWorkflow).toHaveBeenCalledTimes(2);
+  });
+
+  it('Enter on a write Decaid then refuses says so, and leaving the field does not send it again', async () => {
+    const { updateWorkflow } = renderDrink();
+    const input = await findField('Steam time');
+    updateWorkflow.mockImplementationOnce(() => Promise.reject(new Error('Decaid is busy')));
+    await userEvent.clear(input);
+    await userEvent.type(input, '45{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the steam time: Decaid is busy');
+    await userEvent.tab();
+    expect(input).toHaveValue('50');
+    expect(updateWorkflow).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [label, text, kept] of [
+    ['Flush time', 'abc', '10'],
+    ['Steam flow', '1,2,3', '0.8'],
+    ['Steam flow', '1e1', '0.8'],
+    ['Hot water volume', '75,6', '50'],
+  ] as const) {
+    for (const key of ['{Tab}', '{Enter}', '{ArrowUp}', '{ArrowDown}']) {
+      it(`${label}: says it could not read "${text}" on ${key}, and sends nothing`, async () => {
+        const { updateWorkflow } = renderDrink();
+        const input = await findField(label);
+        await userEvent.clear(input);
+        await userEvent.type(input, text);
+        await userEvent.keyboard(key);
+        expect(input).toHaveValue(kept);
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent(`CafAI could not read that number, so nothing changed. Type one like ${kept}.`);
+        expect(input).toHaveAttribute('aria-describedby', alert.id);
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(updateWorkflow).not.toHaveBeenCalled();
+      });
+    }
+  }
+
+  it('what it could not read is said through leaving the field, until something is typed or stepped', async () => {
+    const { updateWorkflow } = renderDrink();
+    const input = await findField('Steam flow');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'x{Enter}');
+    await userEvent.tab();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await userEvent.type(input, '5');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.clear(input);
+    await userEvent.type(input, 'x{Enter}');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await userEvent.click(button('More steam flow')!);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(updateWorkflow).toHaveBeenCalledTimes(1);
+    expect(updateWorkflow.mock.calls[0]?.[0]).toEqual({ steamSettings: { flow: 0.9 } });
+  });
+
+  it('a save that fails after it is said in its place', async () => {
+    const { updateWorkflow } = renderDrink();
+    const input = await findField('Steam time');
+    let fail: (reason: Error) => void = () => {};
+    updateWorkflow.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)));
+    await userEvent.clear(input);
+    await userEvent.type(input, '45{Enter}');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'x{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('CafAI could not read that number');
+    await act(async () => fail(new Error('Decaid is busy')));
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save the steam time: Decaid is busy');
+  });
+
+  it("a field cleared, or left unreadable, never re-sends a value outside CafAI's range", async () => {
+    const { updateWorkflow } = renderDrink({ hotWaterData: { targetTemperature: 75, duration: 30, volume: 300, flow: 10 } });
+    const input = await findField('Hot water volume');
+    await userEvent.clear(input);
+    await userEvent.tab();
+    expect(input).toHaveValue('300');
+    // Nothing was typed, so there is nothing to say.
+    expect(screen.queryByRole('alert')).toBeNull();
     await userEvent.clear(input);
     await userEvent.type(input, 'abc');
     await userEvent.tab();
-    expect(input).toHaveValue('10');
+    expect(input).toHaveValue('300');
     expect(updateWorkflow).not.toHaveBeenCalled();
   });
 
