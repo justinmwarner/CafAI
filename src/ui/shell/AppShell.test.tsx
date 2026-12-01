@@ -2,15 +2,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ThemeProvider } from '@mui/material/styles';
 import { PLUGIN } from '../../api/plugins.ts';
 import type { LiveSample, MachineFrame } from '../../api/types.ts';
 import type { CoachState } from '../../app/types.ts';
 import { makeBag } from '../../storage/testing/fixtures.ts';
 import { REVIVE_DELAY_MS } from '../machine/useScaleRevive.ts';
+import { contrastRatio } from '../color.ts';
+import { buildPalette, customTint, namedTint, TINTS } from '../palette.ts';
 import type { Route } from '../router.ts';
 import { TID } from '../testIds.ts';
 import { createFakeServices, IDLE_TELEMETRY, type FakeServices } from '../testing/fakeServices.ts';
 import { renderWithServices } from '../testing/renderWithServices.tsx';
+import { createCafaiTheme } from '../theme.ts';
 import { AppShell } from './AppShell.tsx';
 
 vi.mock('uplot', () => import('../testing/uplotMock.ts'));
@@ -500,6 +504,39 @@ describe('AppShell on a phone', () => {
       { name: 'coach' },
       { name: 'history' },
     ]);
+  });
+
+  it("rings the current tab's pill in the accent, a shape beside the colour, and keeps the ring's room on the others", () => {
+    const hex = (color: string) => `#${(color.match(/\d+/g) ?? []).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+    for (const mode of ['dark', 'light'] as const) {
+      const palette = buildPalette(mode, namedTint('crema'));
+      renderWithServices(
+        <ThemeProvider theme={createCafaiTheme(palette)}>
+          <AppShell route={{ name: 'coach' }} onNavigate={() => undefined}>
+            <p>routed screen</p>
+          </AppShell>
+        </ThemeProvider>,
+      );
+      const pill = (id: string) => getComputedStyle(screen.getByTestId(id).firstElementChild!);
+      expect(pill(TID.tabCoach).borderTopWidth, mode).toBe('2px');
+      const ring = pill(TID.tabCoach).borderTopColor;
+      expect(ring.startsWith('#') ? ring : hex(ring), mode).toBe(palette.accent);
+      for (const id of [TID.tabShot, TID.tabHistory, TID.tabSettings]) {
+        expect(pill(id).borderTopWidth, mode).toBe('2px');
+        expect(pill(id).borderTopColor, mode).toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/);
+      }
+      cleanup();
+    }
+  });
+
+  it('that ring reads 3:1 or better on the bar and on its own wash, in every tint and mode', () => {
+    for (const mode of ['dark', 'light'] as const) {
+      for (const tint of [...TINTS, ...Array.from({ length: 72 }, (_, i) => customTint(i * 5))]) {
+        const { accent, surface, accentSoft } = buildPalette(mode, tint);
+        expect(contrastRatio(accent, surface), `${mode}, hue ${tint.hue}`).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(accent, accentSoft), `${mode}, hue ${tint.hue}`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   it("marks the Settings tab current on the cleaning guide", () => {

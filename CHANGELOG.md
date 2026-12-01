@@ -18,6 +18,9 @@ workflow checks against it. Settings > About shows the version you run.
 - **Closing the Export dialog goes back to the Export button.** With a
   keyboard or a screen reader, you were sent to the top of the page, from
   Settings and from History.
+- **The phone's current tab is ringed.** It was marked by a faint wash and a
+  change of hue only; now its icon's pill has a ring that reads in bright
+  light, in every tint, and without colour.
 
 ## 0.1.7 (2026-11-13)
 

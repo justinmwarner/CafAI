@@ -5537,3 +5537,15 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   starts, as a tap in WebKit does not. Why not remember the button and focus
   it on closing: the focus would still drop for the time the data takes, and
   a failed export would need its own way back.
+## QA fixes: the machine and the shell (2026-12-01)
+
+- **D-QAM-1. The phone's current tab is a ringed pill.** The wash behind its
+  icon is about 1.3:1 on the bar, and its label differs from the others in
+  hue only. A 2 px ring in the accent goes round the pill: DESIGN.md's
+  emphasis is a full border, never a stripe, and the accent already has at
+  least 4.5:1 on the bar and on the wash in every tint. A heavier label alone
+  was turned down, as a weight is hard to compare between different words;
+  a stronger wash would have taken the label's and the icon's contrast with
+  it. Every pill keeps the ring's width, so nothing moves from tab to tab.
+  The wash stays the only fill elsewhere (the tablet's places, the Settings
+  list), which this does not touch.

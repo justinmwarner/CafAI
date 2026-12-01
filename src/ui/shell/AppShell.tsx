@@ -442,6 +442,11 @@ function Tab({ item, active, rail, onNavigate }: { item: NavItem; active: boolea
           alignItems: 'center',
           justifyContent: 'center',
           bgcolor: active ? 'cafai.accentSoft' : 'transparent',
+          // The current tab by shape, not by colour alone: the wash is 1.3:1 on the bar and the label differs in hue
+          // only, so the pill has a ring. Every pill has its width, so nothing moves from tab to tab.
+          boxSizing: 'border-box',
+          border: '2px solid',
+          borderColor: active ? 'primary.main' : 'transparent',
         }}
       >
         {item.icon}
