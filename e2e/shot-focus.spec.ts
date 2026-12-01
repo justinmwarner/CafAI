@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { CafaiMockWindow } from '../mock/browser.ts';
 import { TID } from '../src/ui/testIds.ts';
 import { composerField, goTo, isPhone, machineRow, openApp, pullShot, pullShotOnMachine, saveApiKey, sendChat } from './helpers.ts';
 
@@ -144,4 +145,81 @@ test('a shot that starts while the barista types leaves the coach on screen', as
   await expect(composer).toHaveValue('Sour');
   await expect(composer).toBeFocused();
   expect(await page.evaluate(() => (window as HashLog).__hashChanges)).toEqual([]);
+});
+
+/**
+ * The live view holds still while a run is on: nothing that shows or goes
+ * under the top bar moves it, and the Weight readout says itself why it has
+ * no number. At wall-clock speed, so there is a shot to lose the scale in.
+ */
+test.describe('the live view holds still', () => {
+  const heading = (page: Page) => shotScreen(page).getByRole('heading', { name: /Live shot|Last shot/ });
+  const weight = (page: Page) => page.getByRole('list', { name: 'Shot readouts' }).getByRole('listitem').filter({ hasText: /^Weight(?! flow)/ });
+  const setScale = (page: Page, connected: boolean) =>
+    page.evaluate((on) => (window as CafaiMockWindow).__CAFAI_MOCK__!.state.setScaleConnected(on), connected);
+  const top = async (locator: Locator) => Math.round((await locator.boundingBox())!.y);
+
+  async function startShot(page: Page): Promise<number> {
+    await openApp(page, '#/shot', 1);
+    await pullShot(page);
+    await expect(weight(page)).toContainText(/\d g/, { timeout: 20_000 });
+    return top(heading(page));
+  }
+
+  test('a scale lost mid-shot: Weight says so at once, the view does not move, and Connect scale waits for the end', async ({ page }) => {
+    const y = await startShot(page);
+    await setScale(page, false);
+    await expect(weight(page)).toContainText('Scale lost', { timeout: 1500 });
+    await expect(weight(page)).not.toContainText(' of ', { useInnerText: true });
+    // Within its own column, whole.
+    const overflow = await weight(page).evaluate((li) => {
+      const words = li.querySelector('[data-missing]')!.getBoundingClientRect();
+      return words.right - li.getBoundingClientRect().right;
+    });
+    expect(overflow).toBeLessThanOrEqual(0);
+    // Past the 3 s the scale's strip waits before it shows.
+    const until = Date.now() + 4500;
+    while (Date.now() < until) {
+      expect(await top(heading(page))).toBe(y);
+      await page.waitForTimeout(250);
+    }
+    await expect(page.getByTestId(TID.machineAlerts)).toHaveCount(0);
+    await machineRow(page).getByTestId(TID.stopButton).click();
+    const alert = page.getByTestId(TID.machineAlerts);
+    await expect(alert).toContainText('Switch it on and tap Connect scale');
+    await expect(alert.getByTestId(TID.connectScale)).toBeEnabled();
+  });
+
+  test('a scale away as the shot starts: the strip stays where it was and says why Connect scale waits', async ({ page }) => {
+    await openApp(page, '#/shot', 1);
+    const alert = page.getByTestId(TID.machineAlerts);
+    await setScale(page, false);
+    await expect(alert.getByTestId(TID.connectScale)).toBeEnabled();
+    const y = await top(page.getByTestId(TID.shotTimer));
+    await pullShot(page);
+    await expect(alert).toContainText('Connect scale waits until the machine is done.');
+    await expect(alert.getByTestId(TID.connectScale)).toBeDisabled();
+    await expect(weight(page)).toContainText('No scale', { timeout: 20_000 });
+    expect(await top(page.getByTestId(TID.shotTimer))).toBe(y);
+    // The scale back: the strip goes, its room stays.
+    await setScale(page, true);
+    await expect(alert).toHaveCount(0);
+    expect(await top(page.getByTestId(TID.shotTimer))).toBe(y);
+  });
+
+  test('a problem that cannot wait shows over the view, which still does not move', async ({ page }) => {
+    const y = await startShot(page);
+    await page.evaluate(() => (window as CafaiMockWindow).__CAFAI_MOCK__!.setDecaidAway(true));
+    const alert = page.getByTestId(TID.machineAlerts);
+    await expect(alert).toHaveText("Can't reach Decaid. Trying again…");
+    expect(await top(heading(page))).toBe(y);
+    // On top: what is drawn at the strip's middle is the strip.
+    expect(
+      await alert.evaluate((strip) => {
+        const { left, top: at, width, height } = strip.getBoundingClientRect();
+        return strip.contains(document.elementFromPoint(left + width / 2, at + height / 2));
+      }),
+    ).toBe(true);
+    await expect(machineRow(page).getByTestId(TID.stopButton)).toBeEnabled();
+  });
 });

@@ -28,6 +28,9 @@
  * Before the first shot there is no time to show: the timer shows a dash.
  * So it does after a shot stopped in its preheat, which left no frame.
  *
+ * A weight with no number says why in its place: "Scale lost" in a shot that
+ * had one, "No scale" in a shot that never did. Before any shot it is blank.
+ *
  * Under the shot, faint, the shot it is compared with (D178 to
  * D182): while it pulls the bag's previous shot, once its card is in the
  * one the card asks about. Its pressure and flow are wide pale bands drawn
@@ -52,8 +55,8 @@ import { TID } from '../testIds.ts';
 import { DASH, formatSeconds } from './format.ts';
 import { useSharedLoadedProfile } from './LoadedProfileContext.tsx';
 import { stepProgress } from './loadedProfileModel.ts';
-import type { SeriesKey, ShotValues } from './shotBuffer.ts';
-import { shotTraceFor } from './shotTrace.ts';
+import { SERIES_KEYS, type SeriesKey, type ShotBuffer, type ShotValues } from './shotBuffer.ts';
+import { shotTraceFor, type ShotPhase } from './shotTrace.ts';
 
 /** The x axis always shows at least this much, so a fresh shot is not stretched across the width. */
 const MIN_WINDOW_S = 30;
@@ -91,6 +94,18 @@ const readoutValue = (item: ReadoutItem, values: ShotValues | null) => {
   if (value === null && values !== null && MACHINE_READOUTS.has(item.key)) return DASH;
   return reading(value, item.unit);
 };
+
+const WEIGHT_COLUMN = SERIES_KEYS.indexOf('weight') + 1;
+
+/** Why the weight has no number; null when it has one, when there is no shot, or while a connected scale has yet to send one. */
+function weightMissing(buffer: ShotBuffer, phase: ShotPhase, scaleConnected: boolean): 'lost' | 'none' | null {
+  if (phase === 'empty') return null;
+  // While it runs the scale's link decides, known before the next frame; once over, what the last frame had.
+  if (phase === 'live' ? scaleConnected : buffer.length === 0 || buffer.latest()?.weight !== null) return null;
+  return buffer.data[WEIGHT_COLUMN]!.some((weight) => weight !== null) ? 'lost' : 'none';
+}
+
+const WEIGHT_WORDS = { lost: 'Scale lost', none: 'No scale' } as const;
 
 /** The numbers on a shot's card in the chat. */
 interface CardNumbers {
@@ -344,7 +359,21 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
       for (const item of READOUTS) {
         const node = readouts.current[item.key];
         if (!node) continue;
-        node.textContent = numbers && item.key === 'weight' ? reading(numbers.yieldG, item.unit) : readoutValue(item, latest);
+        if (item.key !== 'weight') {
+          node.textContent = readoutValue(item, latest);
+          continue;
+        }
+        const missing =
+          numbers && numbers.yieldG !== null
+            ? null
+            : weightMissing(buffer, trace.getState().phase, telemetry.getState().scaleConnected);
+        if (missing) {
+          node.textContent = WEIGHT_WORDS[missing];
+          node.dataset.missing = missing;
+        } else {
+          node.textContent = numbers ? reading(numbers.yieldG, item.unit) : readoutValue(item, latest);
+          delete node.dataset.missing;
+        }
       }
     };
     const schedule = () => {
@@ -367,6 +396,15 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
       }
     });
 
+    // A scale that goes is said at once, not with the next frame: a machine's frames may be the only ones left.
+    let scaleConnected = telemetry.getState().scaleConnected;
+    const stopScale = telemetry.subscribe(() => {
+      const next = telemetry.getState().scaleConnected;
+      if (next === scaleConnected) return;
+      scaleConnected = next;
+      if (trace.getState().phase !== 'empty') schedule();
+    });
+
     let last = size;
     const resize = () => {
       const next = measure(host);
@@ -380,6 +418,7 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
 
     return () => {
       stopData();
+      stopScale();
       observer?.disconnect();
       window.removeEventListener('resize', resize);
       if (frame !== null) cancelFrame(frame);
@@ -387,7 +426,7 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
       plot.destroy();
     };
     // A new palette or font makes a new plot, painted from the trace at once.
-  }, [trace, colors, fontFamily]);
+  }, [trace, telemetry, colors, fontFamily]);
 
   // Once in, the card's numbers stay until the next shot starts, even when the
   // chat moves to another bag and the card leaves the messages.
@@ -523,6 +562,10 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
                 whiteSpace: 'nowrap',
                 minHeight: '1.1em',
                 ...(phoneSizes ? { fontSize: '1.5rem' } : { [upright]: { fontSize: '1.5rem' } }),
+                // Words in the number's place (paint() marks them): a size that fits its column, the line as tall, and no target after them.
+                '& [data-missing]': { fontSize: '0.67em', letterSpacing: 0, color: 'text.secondary' },
+                '& [data-missing="lost"]': { color: 'warning.main' },
+                '& [data-missing] + span': { display: 'none' },
               }}
             >
               <span ref={readoutRef(item.key)}>{readoutValue(item, null)}</span>

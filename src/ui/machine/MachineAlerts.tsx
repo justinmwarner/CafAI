@@ -26,14 +26,20 @@
  * covering a control; so a reading that flickers (a socket between retries,
  * a reconnect, water sloshing around the refill line) must last before the
  * alert appears, and nothing shows before Decaid has said anything at all.
+ *
+ * While a shot or a drink runs on screen (`liveView`) nothing under the strip
+ * moves: its place keeps the height it had as the run began, so a problem
+ * that shows meanwhile lies over the view's heading, which has no controls,
+ * and one that ends leaves its room. A scale lost mid-run waits for the end:
+ * the Weight readout says it meanwhile, and its Connect is held anyway.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Alert, { type AlertColor } from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import CloseRounded from '@mui/icons-material/CloseRounded';
-import { AT_REST_STATES } from '../../api/machineStates.ts';
+import { AT_REST_STATES, isStoppableMachineState } from '../../api/machineStates.ts';
 import type { ConnectionError } from '../../api/types.ts';
 import { useTelemetry } from '../../app/services.tsx';
 import { TID } from '../testIds.ts';
@@ -51,6 +57,8 @@ const SCALE_AWAY_AFTER_MS = 3000;
 
 const NOT_CONNECTED = "Not connected. Wake the DE1 and tap Connect DE1, or pair it in Decaid's settings.";
 const SCALE_AWAY = "The scale is not connected. Switch it on and tap Connect scale, or pair it in Decaid's settings.";
+/** In the strip's own words, so the button that cannot be used says why (a machine that runs something holds it). */
+const SCALE_HELD = 'The scale is not connected. Connect scale waits until the machine is done.';
 const LOOKING = { machine: 'Looking for your DE1…', scale: 'Looking for your scale…' } as const;
 const GATEWAY_FULL = 'Decaid is set to leave stopping shots to the skin, and CafAI does not stop them, so shots will not stop at the target weight.';
 
@@ -93,9 +101,11 @@ interface Problem {
   actions?: ReactNode;
   /** Marks the problem's words for tests; the strip itself is always TID.machineAlerts. */
   textTestId?: string;
+  /** The words' id, where they say why a button is held. */
+  textId?: string;
 }
 
-function SlimAlert({ severity, text, onClose, actions, textTestId }: Problem) {
+function SlimAlert({ severity, text, onClose, actions, textTestId, textId }: Problem) {
   let action: ReactNode = actions;
   if (onClose) {
     action = (
@@ -126,7 +136,13 @@ function SlimAlert({ severity, text, onClose, actions, textTestId }: Problem) {
         '& .MuiAlert-action': { py: 0, mr: 0, pl: 1, alignItems: 'center' },
       }}
     >
-      {textTestId ? <span data-testid={textTestId}>{text}</span> : text}
+      {textTestId || textId ? (
+        <span id={textId} data-testid={textTestId}>
+          {text}
+        </span>
+      ) : (
+        text
+      )}
     </Alert>
   );
 }
@@ -137,10 +153,12 @@ interface ConnectButtonsProps {
   scale: boolean;
   /** The machine runs something: a scan for the scale waits (useScaleRevive.ts's rule). */
   holdScale: boolean;
+  /** The element that says why, while `holdScale`. */
+  holdReasonId?: string;
 }
 
 /** Connect for whatever is missing; one at a time, the one looking with its spinner. */
-function ConnectButtons({ connect, machine, scale, holdScale }: ConnectButtonsProps) {
+function ConnectButtons({ connect, machine, scale, holdScale, holdReasonId }: ConnectButtonsProps) {
   const busy = connect.pending !== null;
   return (
     <Box sx={{ display: 'flex', gap: 0.5 }}>
@@ -160,6 +178,7 @@ function ConnectButtons({ connect, machine, scale, holdScale }: ConnectButtonsPr
           data-testid={TID.connectScale}
           color="inherit"
           disabled={busy || holdScale}
+          aria-describedby={holdScale ? holdReasonId : undefined}
           loading={connect.pending === 'scale'}
           onClick={() => connect.connect('scale')}
         >
@@ -178,7 +197,46 @@ function GatewayFix({ gateway }: { gateway: GatewayMode }) {
   );
 }
 
-export function MachineAlerts() {
+/**
+ * The strip's place in the frame. In the flow, as tall as the strip; held, it
+ * keeps the height it last had in the flow (none without a strip), whatever
+ * the strip does, and the strip lies over what is under it.
+ */
+function AlertSlot({ held, children }: { held: boolean; children: ReactNode }) {
+  const slot = useRef<HTMLDivElement>(null);
+  const flowHeight = useRef(0);
+  useLayoutEffect(() => {
+    const node = slot.current;
+    if (!node || !held) return;
+    node.style.height = `${flowHeight.current}px`;
+    return () => {
+      node.style.height = '';
+    };
+  }, [held]);
+  // After every render in the flow, and when the width changes: the words wrap with it.
+  useLayoutEffect(() => {
+    if (held) return;
+    const measure = () => {
+      flowHeight.current = slot.current?.offsetHeight ?? 0;
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  });
+  return (
+    // Over the panes after it only while it may reach over them.
+    <Box ref={slot} sx={{ flex: 'none', position: 'relative', zIndex: held ? 1 : 'auto' }}>
+      <Box sx={held ? { position: 'absolute', top: 0, left: 0, right: 0 } : undefined}>{children}</Box>
+    </Box>
+  );
+}
+
+export interface MachineAlertsProps {
+  /** A shot's or a drink's view is on screen under the strip. */
+  liveView?: boolean;
+}
+
+export function MachineAlerts({ liveView = false }: MachineAlertsProps) {
   const command = useCommandError();
   const deviceError = useTelemetry((s) => s.connectionError);
   const [closedDeviceError, setClosedDeviceError] = useState<string | null>(null);
@@ -191,6 +249,11 @@ export function MachineAlerts() {
   const machineAwake = useTelemetry((s) => s.machineConnected && typeof s.machine?.state?.state === 'string' && s.machine.state.state !== 'sleeping');
   const machineBusy = useTelemetry((s) => s.machineConnected && !AT_REST_STATES.has(s.machine?.state?.state ?? 'idle'));
   const scaleAway = useSteadyFlag(scaleMissing && machineAwake, SCALE_AWAY_AFTER_MS);
+  // The live view holds still while what it shows runs.
+  const held = useTelemetry((s) => s.machineConnected && isStoppableMachineState(s.machine?.state?.state)) && liveView;
+  /** The scale's strip was up as the run began, so it stays. */
+  const [scaleShown, setScaleShown] = useState(false);
+  const scaleWordsId = useId();
   const connect = useDeviceConnect();
   const gateway = useGatewayMode();
   // Decaid has said something about its devices: before that, "not connected" is only "not known yet".
@@ -214,6 +277,7 @@ export function MachineAlerts() {
   }, [scaleConnected, clearFailure]);
 
   let problem: Problem | null = null;
+  let scaleProblem = false;
   if (command.error !== null) {
     problem = { severity: 'error', text: command.error, onClose: command.dismiss };
   } else if (unreachable) {
@@ -244,13 +308,21 @@ export function MachineAlerts() {
       textTestId: TID.gatewayAlert,
       actions: <GatewayFix gateway={gateway} />,
     };
-  } else if (scaleAway) {
+  } else if (scaleAway && (!held || scaleShown)) {
     const failed = connect.failure?.kind === 'scale' ? connect.failure.text : null;
+    scaleProblem = true;
+    let text = failed ?? SCALE_AWAY;
+    if (connect.pending === 'scale') text = LOOKING.scale;
+    else if (machineBusy) text = SCALE_HELD;
     problem = {
       severity: 'warning',
-      text: connect.pending === 'scale' ? LOOKING.scale : (failed ?? SCALE_AWAY),
-      actions: <ConnectButtons connect={connect} machine={false} scale holdScale={machineBusy} />,
+      text,
+      textId: scaleWordsId,
+      actions: <ConnectButtons connect={connect} machine={false} scale holdScale={machineBusy} holdReasonId={scaleWordsId} />,
     };
   }
-  return problem === null ? null : <SlimAlert {...problem} />;
+  useEffect(() => {
+    if (!held) setScaleShown(scaleProblem);
+  }, [held, scaleProblem]);
+  return <AlertSlot held={held}>{problem === null ? null : <SlimAlert {...problem} />}</AlertSlot>;
 }

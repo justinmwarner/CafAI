@@ -673,7 +673,7 @@ function Shell({ route, onNavigate, children }: AppShellProps) {
     >
       <TopBar phone={phone} route={route} onNavigate={onNavigate} host={host} insetLeft={rail} />
       {/* Right under the bar, over the whole width: what keeps the machine from working, while it lasts. */}
-      <MachineAlerts />
+      <MachineAlerts liveView={overlay !== null} />
       <EngineWarning />
       {/* Every layout keeps <main> (and the routed screen in it) second in this row, so a rotation never remounts the screen. */}
       <Box sx={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: bar ? 'column' : 'row' }}>

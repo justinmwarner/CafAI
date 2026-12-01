@@ -5549,3 +5549,27 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   it. Every pill keeps the ring's width, so nothing moves from tab to tab.
   The wash stays the only fill elsewhere (the tablet's places, the Settings
   list), which this does not touch.
+
+- **D-QAM-2. A live view holds still while its run is on.** The machine
+  alert was always in the flow, so a scale lost mid-shot moved the timer,
+  the readouts and the graph down 49 px, three seconds after Weight had gone
+  blank without a word. Now, with a shot's or a drink's view on screen and
+  the machine running something:
+  - The alert's place keeps the height it had as the run began. A problem
+    that shows meanwhile (a failed Stop, Decaid out of reach) is seen at once,
+    over the view's heading row: that row has no controls during a run (a
+    drink's Go back comes after it), and Stop is in the top bar. One that ends
+    leaves its room until the run does, as a view that jumps up has moved too.
+  - A scale lost mid-run is not shown there at all until the run ends. The
+    Weight readout says it, at once ("Scale lost"; hot water's readouts
+    already said "No scale"), its Connect is held during a run anyway, and the
+    strip would lie over the timer for the rest of the shot.
+  - Turned down: room for the strip kept in every shot (it costs the plot 49 px
+    on a 390 px tall phone for something rare), and a strip at the bottom
+    (Next step is there).
+  - "Lost" or "none" is read from the shot itself: lost when a frame of it had
+    a weight. A scale connected but silent stays blank, as nothing is known.
+  - The held Connect scale says why in the strip's own words, which take the
+    place of the ones telling you to tap it, so the strip grows no line.
+  - A machine that disconnects mid-shot still has its alert in the flow: the
+    run is no longer known to be on.

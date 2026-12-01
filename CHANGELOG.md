@@ -21,6 +21,10 @@ workflow checks against it. Settings > About shows the version you run.
 - **The phone's current tab is ringed.** It was marked by a faint wash and a
   change of hue only; now its icon's pill has a ring that reads in bright
   light, in every tint, and without colour.
+- **A scale lost during a shot says so where its weight was.** Weight reads
+  "Scale lost" at once ("No scale" in a shot that never had one), and nothing
+  moves the graph while the machine runs: the line with Connect scale comes
+  once the run is over. While Connect scale waits, that line says why.
 
 ## 0.1.7 (2026-11-13)
 

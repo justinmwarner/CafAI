@@ -743,6 +743,84 @@ describe("LiveShotGraph: the Shot view's readouts and step", () => {
     expect(services.decaid.calls.filter((call) => call.method === 'getWorkflow')).toHaveLength(1);
   });
 
+  describe('a weight with no number (QA: the scale lost mid-shot)', () => {
+    const noScale = (tS: number) => ({ ...sample(tS), scale: null });
+    const start = (services: ReturnType<typeof createFakeServices>) => act(() => services.telemetry.emitShot({ type: 'started', shotId: 'shot-1' }));
+    const weight = () => readoutItem('Weight');
+
+    it('is blank before any shot, with the scale connected or not', () => {
+      const services = createFakeServices({ telemetry: { scaleConnected: false, scale: null } });
+      renderWithServices(withReading(reading({ targetYieldG: 36 }), <LiveShotGraph />), services);
+      runFrames();
+      expect(weight()).toHaveTextContent(/^Weight$/);
+      act(() => services.telemetry.setState({ scaleConnected: true }));
+      act(() => services.telemetry.setState({ scaleConnected: false }));
+      runFrames();
+      expect(weight()).toHaveTextContent(/^Weight$/);
+    });
+
+    it('says the scale is lost as soon as it is known, without waiting for a frame, and has its number back with the scale', () => {
+      const services = createFakeServices({ telemetry: { scaleConnected: true } });
+      renderWithServices(<LiveShotGraph />, services);
+      start(services);
+      act(() => services.telemetry.emitSample(sample(1)));
+      runFrames();
+      expect(readout('Weight')).toBe('1.5 g');
+      act(() => services.telemetry.setState({ scaleConnected: false, scale: null }));
+      runFrames();
+      expect(readout('Weight')).toBe('Scale lost');
+      // The machine's own numbers go on.
+      act(() => services.telemetry.emitSample(noScale(2)));
+      runFrames();
+      expect(readout('Weight')).toBe('Scale lost');
+      expect(readout('Pressure')).toBe('9.0 bar');
+      act(() => {
+        services.telemetry.setState({ scaleConnected: true });
+        services.telemetry.emitSample(sample(3));
+      });
+      runFrames();
+      expect(readout('Weight')).toBe('4.5 g');
+    });
+
+    it('says No scale in a shot that never had one, which is not the same as losing it', () => {
+      const services = createFakeServices({ telemetry: { scaleConnected: false, scale: null } });
+      renderWithServices(<LiveShotGraph />, services);
+      start(services);
+      act(() => services.telemetry.emitSample(noScale(1)));
+      runFrames();
+      expect(readout('Weight')).toBe('No scale');
+    });
+
+    it('is blank, as ever, while a connected scale has sent nothing yet', () => {
+      const services = createFakeServices({ telemetry: { scaleConnected: true, scale: null } });
+      renderWithServices(<LiveShotGraph />, services);
+      start(services);
+      act(() => services.telemetry.emitSample(noScale(1)));
+      runFrames();
+      expect(readout('Weight')).toBe('');
+    });
+
+    it("keeps the words after the shot, until the chat's card has a yield", () => {
+      const services = createFakeServices({ telemetry: { scaleConnected: true } });
+      renderWithServices(<LiveShotGraph />, services);
+      start(services);
+      act(() => services.telemetry.emitSample(sample(1)));
+      act(() => {
+        services.telemetry.setState({ scaleConnected: false, scale: null });
+        services.telemetry.emitSample(noScale(2));
+        services.telemetry.emitShot({ type: 'finished', shotId: 'shot-1', stopReason: 'manual' });
+      });
+      runFrames();
+      expect(readout('Weight')).toBe('Scale lost');
+      act(() => services.telemetry.setState({ scaleConnected: true }));
+      runFrames();
+      expect(readout('Weight')).toBe('Scale lost');
+      act(() => services.coach.setState({ messages: [shotCard('shot-1', summaryWith('shot-1', 28, 34.2))] }));
+      runFrames();
+      expect(readout('Weight')).toBe('34.2 g');
+    });
+  });
+
   it('keeps the step line through the shot, named or not, so the readouts under it never move', () => {
     const services = createFakeServices({ telemetry: { machine: { ...IDLE_TELEMETRY.machine!, profileFrame: 0 } } });
     const at = (profileFrame: number) =>
