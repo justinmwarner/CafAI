@@ -48,3 +48,10 @@ dist-screenshots/
 
 # scratch clone used by the fresh-eyes verification run
 .verify/
+
+# qa-explore: raw run artifacts, session state and credentials stay local
+# (.env.qa is covered by .env.* above)
+qa/runs/
+qa/findings/*
+!qa/findings/.gitkeep
+!.env.qa.example
