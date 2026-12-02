@@ -5537,7 +5537,7 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   starts, as a tap in WebKit does not. Why not remember the button and focus
   it on closing: the focus would still drop for the time the data takes, and
   a failed export would need its own way back.
-## QA fixes: the machine and the shell (2026-12-01)
+### QA fixes on the machine and in the shell (2026-12-01)
 
 - **D-QAM-1. The phone's current tab is a ringed pill.** The wash behind its
   icon is about 1.3:1 on the bar, and its label differs from the others in
@@ -5608,7 +5608,7 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   is needed, and Stop works at once when reached. A run the new bag screen
   keeps off the screen, and one that starts while a field is typed in, move no
   focus. Escape for Stop (the finding's third idea) is left for the owner.
-## QA fixes: the coach (2026-12-01)
+### QA fixes in the coach's chat (2026-12-01)
 
 From an exploratory QA run on 0.1.7 (QA-0001, QA-0002, QA-0003, QA-0010 and
 QA-0015).
@@ -5692,3 +5692,16 @@ QA-0015).
     would press that.
   - Not here: Stop in the machine row returns to the coach with the focus on
     the page, and the API key field in Settings; both are outside the chat.
+
+### The mock build asks for the DEBUG flag after its worker starts (2026-12-01)
+
+- **D-QAX-1. The mock build asks Decaid's store for the DEBUG flag once its
+  worker is up.** `startDebug()` (D283) runs before anything else on the
+  page, so in the mock build it asked `127.0.0.1:8080` for
+  `cafai-debug/flags` before the mock worker was there to answer. The
+  request was refused, and the Chromium 91 smoke, which fails on any failed
+  request, failed on every PR since. `startDebug()` now takes `askAfter`, a
+  promise it waits on, however it settles, before it asks; `main.tsx` passes
+  one that settles when the mocks have started, and nothing in the real
+  build. Why: the smoke stays strict about failed requests, and the flag
+  kept on the device still turns the tools on from the page's first line.

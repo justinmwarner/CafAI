@@ -35,6 +35,9 @@ async function readCoachSource() {
 
 // Before anything opens a database: the page's open IndexedDB transactions, every one seen.
 const transactions = watchTransactions(window, Date, { stacks: false });
+// The mock build answers Decaid from a worker that boot() starts, so the flag is asked for after it.
+let mocksStarted: () => void = () => {};
+const mocksReady = new Promise<void>((resolve) => (mocksStarted = resolve));
 // With the DEBUG flag on, what the page has open is reported (docs/DEBUG.md); its listeners go first, to see it all.
 const debug = startDebug({
   win: window,
@@ -44,6 +47,7 @@ const debug = startDebug({
   coachSource: readCoachSource,
   transactions,
   forced: import.meta.env.VITE_CAFAI_DEBUG === '1',
+  askAfter: import.meta.env.MODE === 'mock' ? mocksReady : undefined,
 });
 // Put away, the page aborts what it has open, so the next one can write (D284).
 releaseOnPageExit(window, transactions);
@@ -206,7 +210,11 @@ async function boot(): Promise<void> {
   try {
     if (import.meta.env.MODE === 'mock') {
       watch.stage('starting the mocks');
-      await startMocks();
+      try {
+        await startMocks();
+      } finally {
+        mocksStarted();
+      }
     }
     const services = await createServices(window, { onStage: watch.stage });
     watch.done();

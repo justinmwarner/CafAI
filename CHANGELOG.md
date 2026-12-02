@@ -18,6 +18,9 @@ workflow checks against it. Settings > About shows the version you run.
 - **Closing the Export dialog goes back to the Export button.** With a
   keyboard or a screen reader, you were sent to the top of the page, from
   Settings and from History.
+
+### The machine and the phone
+
 - **The phone's current tab is ringed.** It was marked by a faint wash and a
   change of hue only; now its icon's pill has a ring that reads in bright
   light, in every tint, and without colour.
@@ -47,6 +50,11 @@ workflow checks against it. Settings > About shows the version you run.
   cut mid-letter, and the profile's name makes room for it first.
 - **The bag picker shows a ring** when a keyboard reaches it, as every other
   control does.
+
+### Development
+
+- **The Chromium 91 check passes again.** The mock build asked for the
+  DEBUG flag before its own Decaid was there to answer.
 
 ## 0.1.7 (2026-11-13)
 
