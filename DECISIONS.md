@@ -5710,13 +5710,13 @@ From an exploratory QA run on 0.1.7.
 
 ### Going back is the coach's, not Undo's (2026-12-02)
 
-- **D-QAU-1. Undo is gone, from the bag header and the change card.** Undo
+- **D300. Undo is gone, from the bag header and the change card.** Undo
   was one-way: the version it left could not be had again (History had no
   action on it, the bag picker loads only the active version), and on a
-  phone it was a bare icon 10 px from New bag. The owner chose to drop it
+  phone it was a bare icon 10 px from New bag. The maintainer chose to drop it
   rather than add a Redo: going back to an earlier version is the coach's
   job, "as that's the goal of all this", through the change card the
-  barista already confirms everything else with (D-QAU-2). The change
+  barista already confirms everything else with (D301). The change
   card's Undo went too: it was the same one-tap revert. With them went the
   engine's `undo()` and `canUndo`, the `[event:undo]` turn it sent, and
   `latestAppliedDiffId`.
@@ -5729,7 +5729,7 @@ From an exploratory QA run on 0.1.7.
   - The demo's story lost its Undo step: v3 is applied and stays, and v4
     (2.0 ml/s) comes from it, so the demo has no undone card any more.
 
-- **D-QAU-2. The coach brings an earlier version back as a new version, on
+- **D301. The coach brings an earlier version back as a new version, on
   a change card.** `propose_adjustment` takes a fifth variable, `version`,
   with `value` the number of a version of this bag (lever and grind null),
   rather than a new tool: the card, Confirm and Not now, setting a card
@@ -5760,9 +5760,9 @@ From an exploratory QA run on 0.1.7.
   - The mock coach proposes it for "back to v1", "restore version 2" or "v1
     again" (its rule 3d), and says so plainly when CafAI refuses one.
 
-- **D-QAU-3. A declined change is proposed again when the barista asks for
+- **D302. A declined change is proposed again when the barista asks for
   it.** Not now stays final for that card, which keeps no button: asking
-  the coach is the way back, as the owner intended. The prompt says a
+  the coach is the way back, as the maintainer intended. The prompt says a
   declined change is not closed and to propose it again on request
   (nothing loads before Confirm, so that is always safe), and that a change
   that made a shot worse is not repeated unless the user asks for it. The
@@ -5773,7 +5773,7 @@ From an exploratory QA run on 0.1.7.
 
 ### Which bag and version is on the machine, and the brew temperature on the Shot screen (2026-12-02)
 
-- **D-QAH-1. The Shot screen names the profile on the machine, and its
+- **D303. The Shot screen names the profile on the machine, and its
   previous shot the version it ran on.** The coach's header and the stats
   card said which version was on the machine; the screen the barista
   watches while a shot runs said only "Live shot" or "Last shot". Now its
@@ -5790,7 +5790,7 @@ From an exploratory QA run on 0.1.7.
   its summary's profile title, or another profile's whole title; nothing
   for a shot that recorded none. Why: "which version am I on?" is asked at
   the machine, and the answer was a screen away.
-- **D-QAH-2. A new bag before its first version says which profile is still
+- **D304. A new bag before its first version says which profile is still
   on the machine.** "No profile yet" was about the new bag, and nothing said
   that the last bag's recipe was untouched. Under it, in caption, "Kiambu AA
   v4 is still on the machine", while the machine is connected (D42: never
@@ -5799,7 +5799,7 @@ From an exploratory QA run on 0.1.7.
   upright phone the words after the name give way first ("Kiambu AA v4 is
   still on the m…"), then the name, never its version; the whole sentence is
   its tooltip and what a screen reader hears.
-- **D-QAH-3. In History, Active is the one version on the machine.** Each
+- **D305. In History, Active is the one version on the machine.** Each
   bag keeps a version in use, and each read "Active" in green, so two bags
   were Active at once while the machine held one recipe. Now the green,
   filled Active chip and the card's success border go only on the version
@@ -5813,7 +5813,7 @@ From an exploratory QA run on 0.1.7.
   nothing is known of the machine, so nothing is Active. The alternative,
   a separate "On the machine" marker beside an unchanged Active, kept two
   greens that read alike.
-- **D-QAH-4. The Shot screen shows the brew temperature, as a readout, not
+- **D306. The Shot screen shows the brew temperature, as a readout, not
   a line.** A fifth readout, **Temperature**: Decaid's `mixTemperature`, the
   water as it enters the coffee, with " target 93" at half size after it
   (`targetMixTemperature`; none when the machine sends 0), in the unit the
@@ -5836,7 +5836,7 @@ From an exploratory QA run on 0.1.7.
 
 ### Sleep, words and the machine's state in the top bar (2026-12-02)
 
-- **D-QAT-1. Sleep moves to the top bar; the Machine card keeps Tare.**
+- **D307. Sleep moves to the top bar; the Machine card keeps Tare.**
   Sleep was on the stats card alone, a message in the chat, and on a phone
   on its side the card's foot (Profile, Tare, Sleep) sat under the visible
   chat: the one way to put the machine to sleep took a scroll, or 14 key
@@ -5847,7 +5847,7 @@ From an exploratory QA run on 0.1.7.
     starts are from each other (6 px with icons alone), so a finger
     reaching for Hot water never finds it. Asleep the row is still Wake
     alone, and Wake is now in Sleep's place, beside "Sleeping"
-    (D-QAT-3), so the finger that put it to sleep finds Wake there. A
+    (D309), so the finger that put it to sleep finds Wake there. A
     group-head machine's row is Sleep alone between runs, Stop beside it
     during one.
   - The card's guards, from the same model (`commands.ts`'s
@@ -5875,11 +5875,11 @@ From an exploratory QA run on 0.1.7.
     still go when the chat moves on). Decaid's own Sleep when idle
     (Settings > Machine) is unchanged.
 
-- **D-QAT-2. The top bar shows words wherever they fit, and each icon its
+- **D308. The top bar shows words wherever they fit, and each icon its
   name on hover and focus.** A phone on its side had the icon-only row with
   about 600 px of the bar empty; a tablet had words. What shows in words is
   now a pure function of the bar's width (`topBarFit` in `layout.ts`),
-  giving way least needed first, so "Pulling a shot" (D-QAT-3) stays whole
+  giving way least needed first, so "Pulling a shot" (D309) stays whole
   beside the row inside Decaid mid-shot at every width from 360 px:
   - The machine row's words from 960 px on a tablet and from 600 px on a
     phone on its side (844x390 included); an upright phone's row needs
@@ -5909,7 +5909,7 @@ From an exploratory QA run on 0.1.7.
   - Left open: a 320 px phone is about 30 px short of room for the row and
     the ways out, as it already was before Sleep joined the row.
 
-- **D-QAT-3. The machine's state is in words in the top bar, on every
+- **D309. The machine's state is in words in the top bar, on every
   screen.** "Sleeping", "Heating" and "Ready in about 3 min" lived only in
   the stats card, which scrolls and is not on the other screens, so a
   barista a step back could not tell a sleeping or warming machine from a

@@ -15,7 +15,7 @@
  * One variable per iteration: a template lever (a new profile version), the
  * grind or the dose (manual steps, no new version), `none` to lock in a
  * good shot, or `version` to bring an earlier version of the bag back, which
- * the barista confirms like any change (D-QAU-2).
+ * the barista confirms like any change (D301).
  *
  * One check reads words, not numbers: an expectedEffect that names a taste
  * goes back to the model too (proposalWordingError, D127).
@@ -61,7 +61,7 @@ export interface ValidationContext {
    */
   grinder?: GrinderInfo | null;
   /**
-   * The bag's versions, for variable "version" (D-QAU-2): any of them but
+   * The bag's versions, for variable "version" (D301): any of them but
    * the one on the machine can be brought back. Absent: none can.
    */
   versions?: readonly RestorableVersion[];
@@ -461,7 +461,7 @@ function restoreLines(template: Template, current: Template, from: ProfileJson, 
 }
 
 /**
- * Variable "version" (D-QAU-2): an earlier version of this bag, by number,
+ * Variable "version" (D301): an earlier version of this bag, by number,
  * comes back as a new version with its recipe, once the barista confirms.
  * Its yield goes to Decaid's workflow as a yield lever's change would.
  */

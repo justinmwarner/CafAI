@@ -5,7 +5,7 @@ import { goTo, pullShotOnMachine } from './helpers.ts';
 
 /**
  * Which bag and version is on the machine, wherever the barista looks
- * (D-QAH-1 to D-QAH-3): the Shot screen's heading, idle and live, and the
+ * (D303-D305): the Shot screen's heading, idle and live, and the
  * version its previous shot ran on; under "No profile yet" after New bag; and
  * History's green Active on the one version the machine holds, so two bags
  * never both read Active.

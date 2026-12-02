@@ -233,7 +233,7 @@ test('the bag header keeps the picker, the version and New bag on one row', asyn
     version: page.getByTestId(TID.activeVersion),
     newBag: header.getByRole('button', { name: 'New bag' }),
   };
-  // No Undo: the coach brings an earlier version back (D-QAU-1).
+  // No Undo: the coach brings an earlier version back (D300).
   await expect(header.getByRole('button')).toHaveCount(1);
   await expect(parts.newBag).toHaveAttribute('data-testid', TID.newBag);
   const row = (await header.boundingBox())!;

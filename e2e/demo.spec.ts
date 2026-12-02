@@ -49,7 +49,7 @@ test('opens on Kiambu AA v4 with every kind of card, both bags and the history',
   await expect(shots.first()).toBeVisible();
   expect(await shots.count()).toBeGreaterThanOrEqual(4);
 
-  // Change cards: the latest applied version and a declined one; no Undo anywhere: the coach brings a version back (D-QAU-1).
+  // Change cards: the latest applied version and a declined one; no Undo anywhere: the coach brings a version back (D300).
   await expect(diffCards(page, 'applied').filter({ hasText: 'Saved as Kiambu AA v4' })).toBeVisible();
   await expect(diffCards(page, 'declined')).toHaveCount(1);
   await expect(page.getByRole('button', { name: /undo/i })).toHaveCount(0);

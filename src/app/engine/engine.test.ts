@@ -199,7 +199,7 @@ const coach: CoachPort = {
     lastProposalContext = context;
     // Grind moves need no lever: the coach's own validator works them out on Decaid's grinder (D62).
     if (input.variable === 'grind') return validateWithCoach(input, context);
-    // So does a version brought back (D-QAU-2): this one-step profile is no template's shape, so its card lists the profile's differences.
+    // So does a version brought back (D301): this one-step profile is no template's shape, so its card lists the profile's differences.
     if (input.variable === 'version') return validateWithCoach(input, context);
     if (input.variable === 'profile') {
       if (input.lever !== 'temp' || input.value === null) return { ok: false, errors: ['Only temp exists here.'] };
@@ -4258,10 +4258,10 @@ describe('coach engine', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Going back to an earlier version, through the change card (D-QAU-2)
+  // Going back to an earlier version, through the change card (D301)
   // -------------------------------------------------------------------------
 
-  describe('going back to an earlier version (D-QAU-2)', () => {
+  describe('going back to an earlier version (D301)', () => {
     const askTasteAgain = (id: string) =>
       toolUse(id, TOOL.askUser, { question: 'How did it taste?', options: ['Sour', 'Bitter', 'other'], multiSelect: false });
     /** Brew temperature to `value` °C: a new version on Confirm. */

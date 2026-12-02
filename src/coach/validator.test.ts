@@ -584,7 +584,7 @@ describe('validateProposal: none', () => {
   });
 });
 
-describe('validateProposal: version (D-QAU-2)', () => {
+describe('validateProposal: version (D301)', () => {
   // Blooming v1 as built for 18 g, v2 1 °C hotter, v3 with a 2 g longer yield on top: v3 on the machine.
   const v1 = buildStartingProfile(bloomingT, 18);
   const v2 = applyLever(bloomingT, v1, 'temp', readLeverValue(bloomingT, v1, 'temp') + 1);

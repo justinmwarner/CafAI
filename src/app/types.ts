@@ -186,7 +186,7 @@ export interface ShotRating {
 
 /**
  * `expired`: the conversation moved on (the user typed instead of tapping).
- * `undone`: only in chats stored before CafAI dropped Undo (D-QAU-1).
+ * `undone`: only in chats stored before CafAI dropped Undo (D300).
  */
 export type DiffStatus = 'pending' | 'applying' | 'applied' | 'declined' | 'failed' | 'undone' | 'expired';
 
@@ -202,7 +202,7 @@ export type GrinderOfferStatus = 'pending' | 'adding' | 'added' | 'existing' | '
  * Why the engine set a card aside unanswered: the barista typed in the chat,
  * or a new shot came in; `other` for anything else (another card of the same
  * turn was answered, say). `undo`, for a tap on Undo, is only in chats stored
- * before CafAI dropped it (D-QAU-1).
+ * before CafAI dropped it (D300).
  */
 export type SetAsideReason = 'typed' | 'undo' | 'shot' | 'other';
 

@@ -79,13 +79,13 @@ describe('DiffCard', () => {
     expect(screen.queryByTestId(TID.diffConfirm)).toBeNull();
   });
 
-  it('says where an applied change was saved, with no button: going back is the coach\'s (D-QAU-1)', () => {
+  it('says where an applied change was saved, with no button: going back is the coach\'s (D300)', () => {
     setup(part({ status: 'applied' }));
     expect(screen.getByText('Saved as Kiambu AA v3')).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('shows a version brought back as the change it is (D-QAU-2)', () => {
+  it('shows a version brought back as the change it is (D301)', () => {
     setup(
       part({
         summary: 'Go back to v1',
@@ -102,7 +102,7 @@ describe('DiffCard', () => {
 
   it.each<[DiffStatus, string | RegExp]>([
     ['declined', 'Not applied. Nothing changed on the machine. Changed your mind? Ask the coach for it.'],
-    // A card from a chat stored before CafAI dropped Undo (D-QAU-1).
+    // A card from a chat stored before CafAI dropped Undo (D300).
     ['undone', 'Undone. Back on the previous version.'],
   ])('describes the %s status', (status, text) => {
     setup(part({ status }));

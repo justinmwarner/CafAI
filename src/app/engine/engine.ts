@@ -1829,7 +1829,7 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
       scaleConnected: telemetry.getState().scaleConnected,
       grinderSetting: settings.grinderSetting,
       grinder: grinderInfo(),
-      // Any of them can come back (D-QAU-2), as a new version through the change card.
+      // Any of them can come back (D301), as a new version through the change card.
       versions: s.versions,
       activeVersion: current.version,
     };
@@ -3234,7 +3234,7 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
     try {
       const current = activeVersion(s);
       if (plan.createsVersion && plan.newProfile && current) {
-        // A version brought back keeps its own template (D-QAU-2); a lever change, the active one's.
+        // A version brought back keeps its own template (D301); a lever change, the active one's.
         const template = coach.getTemplate(plan.templateId ?? current.templateId);
         if (!template) throw new Error('The template of the active version is missing.');
         versionNumber = Math.max(...s.versions.map((v) => v.version)) + 1;

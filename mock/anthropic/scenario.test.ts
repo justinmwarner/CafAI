@@ -1043,7 +1043,7 @@ describe('scripted replies', () => {
     expect(done.stopReason).toBe('end_turn');
   });
 
-  it('rule 3d: asked for an earlier version, it proposes that version on a change card (D-QAU-2)', () => {
+  it('rule 3d: asked for an earlier version, it proposes that version on a change card (D301)', () => {
     for (const words of ['Can we go back to v1, please?', 'Restore version 1.', 'v1 again']) {
       const reply = ok(call([...UP_TO_SHOT, user(text(words))]));
       expect(reply.text, words).toBe('Here is v1 again. Confirm loads its recipe as a new version.');

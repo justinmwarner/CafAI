@@ -151,9 +151,9 @@ export interface Voice {
   applied(result: AppliedFacts): string;
   /** Rule 1: declined, or not applied. */
   declined(current: { version: number }): string;
-  /** Rule 6: an Undo in a chat stored before CafAI dropped it (D-QAU-1). */
+  /** Rule 6: an Undo in a chat stored before CafAI dropped it (D300). */
   undo(back: { to: number; title: string | null }): string;
-  /** Rule 3d: the line before the change card that brings an earlier version back (D-QAU-2). */
+  /** Rule 3d: the line before the change card that brings an earlier version back (D301). */
   restoreLead(back: { version: number }): string;
   /** Rule 3d: that card's summary, rationale and expectedEffect. */
   restoreText(back: { version: number }): ProposalText;

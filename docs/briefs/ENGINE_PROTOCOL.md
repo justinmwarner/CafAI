@@ -133,11 +133,11 @@ All JSON payloads are compact `JSON.stringify` output.
    in rule 1 and linked from then on, or
    `{"added":false,"reason":"The user chose not to add it."}` for Not now.
    A failed Add sends nothing: the card says why and waits for another tap.
-6. **Undo** (only in chats stored before CafAI dropped Undo, D-QAU-1): text
+6. **Undo** (only in chats stored before CafAI dropped Undo, D300): text
    `"[event:undo]\n" + JSON` with JSON
    `{"from":number,"to":number,"title":"<Bag> v<to>"}`. Going back is now a
    `propose_adjustment` with `variable:"version"` and `value` the version's
-   number (D-QAU-2): confirmed, it saves that version's recipe as a new
+   number (D301): confirmed, it saves that version's recipe as a new
    version, and its result is rule 5's with `"variable":"version"`.
 7. **Free text while UI calls are pending**: a tool_result for each pending
    call with JSON `{"answered":false,"note":"The user typed a message instead."}`,
@@ -394,12 +394,12 @@ mock/anthropic/handlers.ts).
    taste question is open (another question set aside, such as the puck, a
    change set aside, or nothing set aside) gets the rule 8 reply as before.
 3d. Typed text, a template picked, that asks for an earlier version ("back
-   to v1", "restore version 2", "v1 again"; D-QAU-2) -> text "Here is v{n}
+   to v1", "restore version 2", "v1 again"; D301) -> text "Here is v{n}
    again. Confirm loads its recipe as a new version." + tool_use
    `propose_adjustment` `{variable:"version", lever:null, value:n,
    grind:null, summary:"Go back to v{n}", ...}`. Checked before rule 3c.
 3e. Typed text, a template picked, that asks for a declined change after
-   all ("after all", "go ahead", "changed my mind", "apply it"; D-QAU-3),
+   all ("after all", "go ahead", "changed my mind", "apply it"; D302),
    with a `propose_adjustment` answered `applied:false` with a `reason`
    (Not now) earlier in the transcript -> text "Sure, here it is again." +
    that `propose_adjustment`'s input again, under a new id. Checked before

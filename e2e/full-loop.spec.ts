@@ -98,7 +98,7 @@ async function machineTemperature(page: Page): Promise<number> {
   });
 }
 
-test('the coach brings v1 back on a change card, and the barista can go forward again (D-QAU-2)', async ({ page }) => {
+test('the coach brings v1 back on a change card, and the barista can go forward again (D301)', async ({ page }) => {
   await throughCoolerProposal(page);
   const v1Temperature = await machineTemperature(page);
   await page.getByTestId(TID.diffConfirm).click();
@@ -136,7 +136,7 @@ test('the coach brings v1 back on a change card, and the barista can go forward 
   await expect(page.getByTestId(TID.historyVersion(4))).toHaveAttribute('data-status', 'active');
 });
 
-test('Not now, then asked again: the coach offers the same change again (D-QAU-3)', async ({ page }) => {
+test('Not now, then asked again: the coach offers the same change again (D302)', async ({ page }) => {
   await throughCoolerProposal(page);
   await page.getByTestId(TID.diffCancel).click();
   const declined = page.locator(`[data-testid="${TID.diffCard}"][data-status="declined"]`);

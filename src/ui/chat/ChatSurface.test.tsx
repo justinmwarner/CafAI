@@ -304,7 +304,7 @@ describe('ChatSurface', () => {
     expect(within(screen.getByTestId(TID.shotCard)).getByTestId(TID.visualizerLink)).toHaveAttribute('href', url);
   });
 
-  it('offers no Undo on an applied card: the coach brings an earlier version back (D-QAU-1)', () => {
+  it('offers no Undo on an applied card: the coach brings an earlier version back (D300)', () => {
     renderSurface({ messages: conversation('applied') });
     const card = screen.getByTestId(TID.diffCard);
     expect(card).toHaveAttribute('data-status', 'applied');

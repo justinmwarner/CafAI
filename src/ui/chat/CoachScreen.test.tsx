@@ -300,7 +300,7 @@ describe('CoachScreen', () => {
     expect(methods(services)).toEqual(['newBag']);
   });
 
-  it('has no Undo in the header: the coach brings an earlier version back (D-QAU-1)', () => {
+  it('has no Undo in the header: the coach brings an earlier version back (D300)', () => {
     renderCoach(coachStateFor('applied'));
     const header = screen.getByRole('banner', { name: 'Bag' });
     expect(within(header).queryByRole('button', { name: /undo/i })).toBeNull();

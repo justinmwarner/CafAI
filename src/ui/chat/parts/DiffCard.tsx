@@ -107,7 +107,7 @@ function StatusLine({ part }: Pick<DiffCardProps, 'part'>) {
           <Typography variant="body2">{part.error ?? 'The change could not be loaded onto the machine.'}</Typography>
         </Stack>
       );
-    // Only in chats stored before CafAI dropped Undo (D-QAU-1).
+    // Only in chats stored before CafAI dropped Undo (D300).
     case 'undone':
       return (
         <Typography variant="body2" role="status" sx={{ color: 'text.secondary' }}>

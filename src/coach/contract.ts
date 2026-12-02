@@ -150,7 +150,7 @@ export const ProposeAdjustmentInput = z.object({
    * (a new profile version); `grind` / `dose` = manual steps at the grinder
    * or scale (no new profile version); `none` = keep everything (lock it in);
    * `version` = bring an earlier version of this bag back, as a new version
-   * with its recipe (D-QAU-2).
+   * with its recipe (D301).
    */
   variable: z.enum(VARIABLES),
   /** Template lever id. Required when variable is "profile", else null. */
@@ -295,7 +295,7 @@ export const EVENT = {
    * turn or on its own.
    */
   shotTasted: '[event:shot_tasted]',
-  /** Undo, which CafAI no longer has (D-QAU-1): only in chats stored before, which the coach still reads. */
+  /** Undo, which CafAI no longer has (D300): only in chats stored before, which the coach still reads. */
   undo: '[event:undo]',
   bagResumed: '[event:bag_resumed]',
 } as const;
