@@ -73,6 +73,8 @@ export interface StartDebugOptions {
   transactions: TransactionWatch;
   /** On by the build (VITE_CAFAI_DEBUG=1), whatever Decaid says. */
   forced?: boolean;
+  /** Decaid is asked once this settles, however it settles: the mock build's worker has to be there to answer. */
+  askAfter?: Promise<unknown>;
   /** The console whose last lines a report carries; the page's own by default. */
   console?: Console;
   log?: (line: string) => void;
@@ -272,7 +274,11 @@ export function startDebug(options: StartDebugOptions): DebugSession {
 
   if (flags.enabled) install();
   // Decaid's answer: for this page, a moment after its start, and kept for the next one.
-  void fetchDebugFlags(kv).then((answer) => {
+  const asked = (options.askAfter ?? Promise.resolve()).then(
+    () => fetchDebugFlags(kv),
+    () => fetchDebugFlags(kv),
+  );
+  void asked.then((answer) => {
     if (!answer) return;
     rememberDebugFlags(deviceStorage, answer);
     const was = flags.enabled;

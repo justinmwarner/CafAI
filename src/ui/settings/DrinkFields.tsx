@@ -11,7 +11,9 @@
  * never a made-up value. Steam below 135 °C is off in Decaid; CafAI shows
  * that read-only rather than clamp it up to "on". A write still on its way
  * after 0.4 s says "Saving…" under its field (Decaid's queue can hold one for
- * 30 s), and one that fails says why there, with the old value back.
+ * 30 s), and one that fails says why there, with the old value back. So does
+ * a typed value CafAI could not read: these go to the machine, so it is never
+ * guessed at (D288).
  */
 import { useEffect, useId, useState, type KeyboardEvent, type ReactElement } from 'react';
 import Box from '@mui/material/Box';
@@ -38,9 +40,12 @@ import {
   type DrinkFieldSpec,
 } from './drinkSettings.ts';
 import { fieldView } from './drinkUnits.ts';
+import { readFigure } from './readNumber.ts';
 
 const UNREADABLE = "CafAI could not read Decaid's value.";
 const SAVING = 'Saving…';
+/** Under a field whose typed value CafAI could not read; `like` is the value it keeps. */
+const notRead = (like: number) => `CafAI could not read that number, so nothing changed. Type one like ${like}.`;
 /** A write still on its way after this long says so; one that lands sooner never flashes a word. */
 const SAVING_AFTER_MS = 400;
 
@@ -236,7 +241,8 @@ interface DrinkFieldProps {
  * not read yet; true: Decaid sent something CafAI could not read, which a note
  * says); read-only "Off in Decaid", without buttons, when the value means the
  * drink is off, in the field itself so the drinks stay in line. Under it, one
- * note at a time: a failed save, "Saving…", or a value CafAI could not read.
+ * note at a time: what was typed could not be read, a failed save, "Saving…",
+ * or a value of Decaid's CafAI could not read.
  */
 export function DrinkField({ spec, value, loaded, disabled, saving, error, layout, onCommit }: DrinkFieldProps) {
   const inputId = useId();
@@ -245,27 +251,41 @@ export function DrinkField({ spec, value, loaded, disabled, saving, error, layou
   const view = fieldView(spec, useTemperatureUnit());
   /** What is being typed, until it is sent or left; otherwise the field shows Decaid's value (or the one on its way). */
   const [draft, setDraft] = useState<string | null>(null);
+  /** What was last typed could not be read, with the failure the field said then: a save that fails after it takes its place. */
+  const [unread, setUnread] = useState<{ error: string | null } | null>(null);
   const slow = useHeldFor(saving, SAVING_AFTER_MS);
 
   const off = value !== null && isDrinkOff(spec, value);
   const unknown = value === null;
-  const note = error ?? (slow ? SAVING : unknown && loaded ? UNREADABLE : null);
+  const notice = unread !== null && unread.error === error && value !== null && !off ? notRead(view.shown(value)) : error;
+  const note = notice ?? (slow ? SAVING : unknown && loaded ? UNREADABLE : null);
 
   /** Sends a value the user chose. The field then shows it on its way, or Decaid's own if it cannot be written now. */
   const send = (next: number) => {
     setDraft(null);
+    setUnread(null);
     onCommit(next);
   };
+  /** What was typed gives way to the value, and the note says why. Held, the field is not the barista's to fix. */
+  const refuse = () => {
+    setDraft(null);
+    if (!disabled) setUnread({ error });
+  };
   const commit = (raw: string) => {
-    if (value === null || off) return;
+    // Not being typed in, or Enter already sent it.
+    if (value === null || off || draft === null) return;
     const trimmed = raw.trim();
     // Nothing typed: never clamp or re-send a value nobody touched, even one outside this field's range.
-    if (trimmed === String(view.shown(value))) {
+    if (trimmed === '' || trimmed === String(view.shown(value))) {
       setDraft(null);
       return;
     }
-    const parsed = trimmed === '' ? Number.NaN : Number(trimmed);
-    const next = clampDrinkField(spec, Number.isFinite(parsed) ? view.fromShown(parsed) : value);
+    const typed = readFigure(trimmed, spec.integer);
+    if (typed === null) {
+      refuse();
+      return;
+    }
+    const next = clampDrinkField(spec, view.fromShown(typed));
     if (next === value) setDraft(null);
     else send(next);
   };
@@ -275,12 +295,23 @@ export function DrinkField({ spec, value, loaded, disabled, saving, error, layou
     const next = nudgeDrinkField(spec, from, direction);
     if (next !== null) send(next);
   };
-  /** Up and Down step from what is typed, so 57 then Up writes 58. */
+  /** Enter sends what is typed; Up and Down step from it, so 57 then Up writes 58. */
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commit(event.currentTarget.value);
+      return;
+    }
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    const typed = draft === null || draft.trim() === '' ? Number.NaN : Number(draft.trim());
-    nudge(event.key === 'ArrowUp' ? 1 : -1, Number.isFinite(typed) ? view.fromShown(typed) : value);
+    const direction = event.key === 'ArrowUp' ? 1 : -1;
+    if (draft === null || draft.trim() === '') {
+      nudge(direction);
+      return;
+    }
+    const typed = readFigure(draft, spec.integer);
+    if (typed === null) refuse();
+    else nudge(direction, view.fromShown(typed));
   };
 
   const offText = spec.offText ?? 'Off';
@@ -310,8 +341,11 @@ export function DrinkField({ spec, value, loaded, disabled, saving, error, layou
         className={off ? 'stepper-off' : undefined}
         value={shown}
         disabled={disabled || unknown || off}
-        error={error !== null}
-        onChange={(event) => setDraft(event.target.value)}
+        error={notice !== null}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setUnread(null);
+        }}
         // Without a FormControl, MUI calls this with no event when the field is disabled while
         // focused (the machine started): what was typed is offered, and refused, all the same.
         onBlur={(event?: { target: { value: string } }) => commit(event ? event.target.value : shown)}
@@ -351,7 +385,7 @@ export function DrinkField({ spec, value, loaded, disabled, saving, error, layou
         sx={stepperSx}
       />
       {note ? (
-        <Typography id={noteId} variant="body2" role={error ? 'alert' : undefined} sx={{ ...noteSx, color: error ? 'error.main' : 'text.secondary' }}>
+        <Typography id={noteId} variant="body2" role={notice ? 'alert' : undefined} sx={{ ...noteSx, color: notice ? 'error.main' : 'text.secondary' }}>
           {note}
         </Typography>
       ) : null}

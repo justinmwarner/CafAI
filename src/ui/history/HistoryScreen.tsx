@@ -37,8 +37,10 @@ import {
   splitDiffLine,
 } from '../chat/format.ts';
 import { VisualizerLink } from '../chat/parts/ShotCard.tsx';
-import { useExportData } from '../data/ExportData.tsx';
-import { groupHistory, outcomeLabel, templateName, versionStatusLabel } from './historyModel.ts';
+import { exportHeldSx, useExportData } from '../data/ExportData.tsx';
+import { useSharedLoadedProfile } from '../machine/LoadedProfileContext.tsx';
+import { isOnMachine } from '../machine/loadedProfileModel.ts';
+import { groupHistory, outcomeLabel, templateName, versionChip } from './historyModel.ts';
 
 export interface HistoryScreenProps {
   /** From the route: null on #/history (the bag list), the id on #/history/<bagId>. */
@@ -122,8 +124,6 @@ function BagList({ bags, shotCounts, onSelect }: { bags: Bag[]; shotCounts: Map<
 // ---------------------------------------------------------------------------
 // One bag
 // ---------------------------------------------------------------------------
-
-const STATUS_COLOR = { active: 'success', superseded: 'default', undone: 'warning' } as const;
 
 /** A change's words with their temperatures in the barista's unit (D176): kept as written, read in °C or °F. */
 function useWords(): (text: string) => string {
@@ -236,18 +236,22 @@ function IterationRow({ record }: { record: IterationRecord }) {
 function VersionCard({ version, iterations }: { version: ProfileVersion; iterations: IterationRecord[] }) {
   const words = useWords();
   const clock = useClockFormat();
+  // The machine's version, from the shell's one workflow read; outside the shell none is known.
+  const onMachine = isOnMachine(useSharedLoadedProfile()?.onMachine ?? null, version);
+  const chip = versionChip(version.status, onMachine);
   return (
     <Paper
       variant="outlined"
       data-testid={TID.historyVersion(version.version)}
       data-status={version.status}
+      data-on-machine={onMachine ? 'true' : undefined}
       sx={{
         p: 1.5,
         bgcolor: 'background.paper',
         // An undone version reads as set aside: the muted ink throughout (its
         // chip keeps the warning colour), never faded, so it still reads at AA.
         color: version.status === 'undone' ? 'text.secondary' : 'text.primary',
-        borderColor: version.status === 'active' ? 'success.main' : 'divider',
+        borderColor: chip.color === 'success' ? 'success.main' : 'divider',
       }}
     >
       <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
@@ -256,9 +260,9 @@ function VersionCard({ version, iterations }: { version: ProfileVersion; iterati
         </Typography>
         <Chip
           size="small"
-          label={versionStatusLabel(version.status)}
-          color={STATUS_COLOR[version.status]}
-          variant={version.status === 'active' ? 'filled' : 'outlined'}
+          label={chip.label}
+          color={chip.color}
+          variant={chip.variant}
           sx={{ minHeight: 0 }}
         />
         <Box sx={{ flex: 1 }} />
@@ -400,12 +404,12 @@ export function HistoryScreen({ bagId, onSelectBag = hashNavigate }: HistoryScre
     };
   }, [storage, bagId, coachBags, coachVersions, coachPhase, coachBusy, reloads]);
 
-  const onExport = useCallback(async () => {
+  const onExport = useCallback(async (button: HTMLElement) => {
     setWorking('export');
     setMessage(null);
     try {
       // The file, and the dialog, are the shared export's (D244); a failure is said in this screen's alert.
-      const failed = await startExport();
+      const failed = await startExport(button);
       if (failed) setMessage({ tone: 'error', text: failed });
     } finally {
       setWorking(null);
@@ -474,9 +478,12 @@ export function HistoryScreen({ bagId, onSelectBag = hashNavigate }: HistoryScre
           variant="tonal"
           startIcon={working === 'export' ? <CircularProgress size={16} /> : <FileDownloadIcon />}
           data-testid={TID.exportData}
-          disabled={working !== null}
-          onClick={() => void onExport()}
-          sx={{ minHeight: 48 }}
+          disabled={working === 'import'}
+          aria-disabled={working === 'export' || undefined}
+          onClick={(event) => {
+            if (working === null) void onExport(event.currentTarget);
+          }}
+          sx={{ minHeight: 48, ...exportHeldSx }}
         >
           Export
         </Button>

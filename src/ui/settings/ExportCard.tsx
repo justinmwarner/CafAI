@@ -4,13 +4,13 @@
  * where the backup and the log are. History keeps its own Export, and
  * Import stays there. Nothing is read until the tap.
  */
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
-import { useExportData } from '../data/ExportData.tsx';
+import { exportHeldSx, useExportData } from '../data/ExportData.tsx';
 import { Section } from './Section.tsx';
 import { TID } from '../testIds.ts';
 
@@ -28,9 +28,10 @@ export function ExportCard() {
   const { working, start, dialog } = useExportData();
   const [failed, setFailed] = useState<string | null>(null);
 
-  const onExport = () => {
+  const onExport = (event: MouseEvent<HTMLElement>) => {
+    if (working) return;
     setFailed(null);
-    void start().then(setFailed);
+    void start(event.currentTarget).then(setFailed);
   };
 
   return (
@@ -43,9 +44,9 @@ export function ExportCard() {
           variant="tonal"
           startIcon={working ? <CircularProgress size={16} /> : <FileDownloadIcon />}
           data-testid={EXPORT_CARD_TID.settingsExport}
-          disabled={working}
+          aria-disabled={working || undefined}
           onClick={onExport}
-          sx={{ minHeight: 48 }}
+          sx={{ minHeight: 48, ...exportHeldSx }}
         >
           Export
         </Button>

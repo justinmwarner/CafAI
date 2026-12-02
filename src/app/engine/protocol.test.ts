@@ -11,7 +11,6 @@ import {
   summaryForModel,
   toolResult,
   unansweredToolUses,
-  undoBlock,
   type GrinderPayload,
   type IntakeContext,
 } from './protocol.ts';
@@ -307,12 +306,6 @@ describe('engine protocol', () => {
     const due = shotCompletedBlock({ ...payload, funFact: { told: ["Kenya's SL28", 'onyx coffee lab'], web: false } }).text;
     expect(due.endsWith(',"funFact":{"told":["Kenya\'s SL28","onyx coffee lab"],"web":false}}')).toBe(true);
     expect(shotCompletedBlock(payload).text).not.toContain('funFact');
-  });
-
-  it('formats the undo event', () => {
-    expect(undoBlock({ from: 3, to: 2, title: 'Kiambu v2' }).text).toBe(
-      '[event:undo]\n{"from":3,"to":2,"title":"Kiambu v2"}',
-    );
   });
 
   it("formats the barista's verdict on a shot, with what it was compared with (D126)", () => {

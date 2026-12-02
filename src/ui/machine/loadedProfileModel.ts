@@ -141,6 +141,38 @@ export function profileMark(isBagVersion: boolean, load: VersionLoad | null | un
   }
 }
 
+/** A CafAI version the machine holds: any bag's, not only the one the coach has open. */
+export interface MachineVersion {
+  versionId: string;
+  bagId: string | null;
+  /** The workflow's title, which a version must match to be the one (D41). */
+  title: string;
+}
+
+/**
+ * The CafAI version on the machine, for History's "Active" and the New bag
+ * line: the workflow's tag, while the machine is connected (D42: never on
+ * the machine while it is away). The open bag's version counts only once its
+ * mark says "This bag" (D55): never while it loads or after a load that
+ * failed. Another bag's version, which CafAI loaded before a New bag, has no
+ * load to wait for. A screen matches it against a version by id and title.
+ */
+export function machineVersion(
+  reading: LoadedProfileReading | null,
+  isBagVersion: boolean,
+  mark: ProfileMark,
+  connected: boolean,
+): MachineVersion | null {
+  if (reading === null || reading.versionId === null || !connected) return null;
+  if (isBagVersion && mark !== 'thisBag') return null;
+  return { versionId: reading.versionId, bagId: reading.bagId, title: reading.title };
+}
+
+/** Whether `version` is the one on the machine. */
+export function isOnMachine(onMachine: MachineVersion | null, version: { id: string; title: string }): boolean {
+  return onMachine !== null && onMachine.versionId === version.id && onMachine.title === version.title;
+}
+
 export interface Refresher {
   /** Read now; when a read is in flight, read once more as soon as it ends. */
   now(): void;

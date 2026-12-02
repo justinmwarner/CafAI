@@ -6,6 +6,99 @@ workflow checks against it. Settings > About shows the version you run.
 
 ## Unreleased
 
+### Settings and History
+
+- **The monthly budget reads a decimal comma.** "7,5" was taken as $75; it
+  is now 7.5, rounded to $8 as before. "1,000" is still a thousand. An
+  amount CafAI cannot read, or could read two ways, such as "1.000", leaves
+  the budget as it was and says so.
+- **The drinks' fields take a decimal comma and Enter.** "1,2" in a flow is
+  1.2, and Enter sends what you typed. A value CafAI cannot read is not
+  sent, and the field says so.
+- **Closing the Export dialog goes back to the Export button.** With a
+  keyboard or a screen reader, you were sent to the top of the page, from
+  Settings and from History.
+
+### The machine and the phone
+
+- **The phone's current tab is ringed.** It was marked by a faint wash and a
+  change of hue only; now its icon's pill has a ring that reads in bright
+  light, in every tint, and without colour.
+- **A scale lost during a shot says so where its weight was.** Weight reads
+  "Scale lost" at once ("No scale" in a shot that never had one), and nothing
+  moves the graph while the machine runs: the line with Connect scale comes
+  once the run is over. While Connect scale waits, that line says why.
+- **The keyboard keeps its place on the machine's buttons.** Enter on
+  Espresso, Steam, Flush or Hot water leaves you on Stop, and Sleep on Wake;
+  before, every one of them left you nowhere on the page. Holding a key down
+  sends one command, and when a run ends no key press starts another by
+  accident.
+- **Stop is one Tab away when a shot takes the screen.** From a keyboard, a
+  shot or a drink started at the machine puts you on the machine's buttons,
+  so Tab is Stop; before, it was the third Tab stop, after Next step.
+
+### Which recipe is on the machine
+
+- **The Shot screen names the recipe on the machine.** Its heading reads
+  "Live shot · Kiambu AA v4" (and "Last shot · …" after), and the previous
+  shot under the curves says which version it ran on ("Previous shot · v3").
+- **A new bag says which recipe is still on the machine.** Under "No
+  profile yet", "Kiambu AA v4 is still on the machine".
+- **History marks Active only the version on the machine.** Another bag's
+  version in use reads "Current", so two bags are never both Active.
+- **The Shot screen shows the brew temperature.** A Temperature readout, the
+  water as it enters the coffee, with the profile's target, in °C or °F as
+  you chose.
+
+### The top bar
+
+- **Sleep is in the top bar, on every screen.** It ends the machine's row,
+  set a little apart from Hot water, and turns into Wake in the same place
+  while the machine sleeps. It was only on the Machine card in the chat,
+  whose foot a phone on its side showed only after a scroll. Like the card's,
+  it waits while anything runs, and for a second after a run or after it
+  turns, so a double tap does not undo itself.
+- **The machine's buttons show their words wherever they fit.** A phone on
+  its side has Espresso, Steam, Flush, Hot water and Sleep in words, as a
+  tablet does. Where only icons fit (an upright phone, a tablet narrower
+  than 960 px) each icon shows its name on a hover or a keyboard's focus.
+  To make the room on Decent's 962 px tablet, Coach, Shot, History and
+  Settings show their icons alone under 1140 px, named the same way.
+- **The top bar says what the machine is doing.** "Ready", "Heating" with
+  "Ready in about 3 min" under it, "Sleeping", "Pulling a shot", in words
+  you can read from a step back, on every screen; on an upright phone, on a
+  line of its own under the buttons.
+
+### The coach's chat
+
+- **The keyboard keeps its place in the chat.** After Use this, a taste
+  answer, Confirm or Type the details, the focus moves on to the card (or
+  the bag's Name) instead of being lost. A tap moves nothing.
+- **The way back to the latest message no longer covers the chat.** The
+  floating arrow sat on a card's words or a field on a phone; it is now
+  "Latest" (or "2 new") in the row above the message box.
+- **An unsent message is still there** after a visit to Settings, History or
+  Care, and each bag keeps its own.
+- **A long bag name ends in an ellipsis** beside the coach instead of being
+  cut mid-letter, and the profile's name makes room for it first.
+- **The bag picker shows a ring** when a keyboard reaches it, as every other
+  control does.
+
+### Going back to an earlier version
+
+- **Ask the coach to go back.** "Back to v2" or "the recipe from yesterday"
+  gets a change card with that version's recipe; Confirm saves it as a new
+  version and loads it, so History keeps every step and you can move on
+  from it, or go back again, the same way. Undo is gone from the bag header
+  and the change card: it could not bring a version back once you left it.
+- **A change you said Not now to can be asked for again.** The card says
+  so, and the coach offers the same change again.
+
+### Development
+
+- **The Chromium 91 check passes again.** The mock build asked for the
+  DEBUG flag before its own Decaid was there to answer.
+
 ## 0.1.7 (2026-11-13)
 
 ### A start that hangs after the iPad slept

@@ -14,6 +14,7 @@
  */
 import type { CoachUiMessage, CoachUiPart, ShotBaseline } from '../../app/types.ts';
 import type { ShotSummary } from '../../coach/types.ts';
+import { splitVersionTitle } from '../../coach/version.ts';
 import { formatBar, formatGrams, formatSeconds } from '../chat/format.ts';
 
 /** The shot to draw under another, and the words the key gives it. */
@@ -21,6 +22,8 @@ export interface ComparisonTarget {
   shotId: string;
   /** "Previous shot", "Last shot of Red Brick", or "Last shot" while that bag had no name. */
   name: string;
+  /** The other coffee's name for "Last shot of …"; absent for this bag's previous shot. */
+  coffee?: string | null;
 }
 
 export const PREVIOUS_SHOT = 'Previous shot';
@@ -30,7 +33,7 @@ export function comparisonTarget(baseline: ShotBaseline | null | undefined): Com
   if (!baseline) return null;
   if (baseline.kind === 'previous') return { shotId: baseline.shotId, name: PREVIOUS_SHOT };
   if (baseline.kind === 'otherCoffee') {
-    return { shotId: baseline.shotId, name: baseline.coffee ? `Last shot of ${baseline.coffee}` : 'Last shot' };
+    return { shotId: baseline.shotId, name: baseline.coffee ? `Last shot of ${baseline.coffee}` : 'Last shot', coffee: baseline.coffee ?? null };
   }
   return null;
 }
@@ -150,9 +153,23 @@ export function describeShot(target: ComparisonTarget, summary: ShotSummary): st
   return `${target.name}: ${facts.join(', ')}.`;
 }
 
-/** The Shot view's key line after the name: "28.1 s · 36.2 g" (the yield left out when there is none). */
-export function keyFacts(summary: ShotSummary): string {
-  const facts = [formatSeconds(finite(summary.durationS))];
+/**
+ * The profile a shot ran on, as the Shot view's key names it: "v1" for a
+ * version of `bag`, the coffee the key's name already says, or the whole title
+ * of any other profile ("Adaptive v2" stays whole). Null when the shot
+ * recorded none.
+ */
+export function ranOn(summary: ShotSummary, bag?: string | null): string | null {
+  const title = summary.profileTitle?.trim();
+  if (!title) return null;
+  const { name, suffix } = splitVersionTitle(title);
+  return suffix && bag && name.trim() === bag.trim() ? suffix.trim() : title;
+}
+
+/** The Shot view's key line after the name: "v1 · 28.1 s · 36.2 g" (the version or the yield left out when there is none). */
+export function keyFacts(summary: ShotSummary, bag?: string | null): string {
+  const profile = ranOn(summary, bag);
+  const facts = [...(profile === null ? [] : [profile]), formatSeconds(finite(summary.durationS))];
   const yieldG = finite(summary.yieldG);
   if (yieldG !== null) facts.push(formatGrams(yieldG));
   return facts.join(' · ');

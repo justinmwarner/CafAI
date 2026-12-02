@@ -6,12 +6,12 @@
  * Laid out for its own box rather than the window's (useOwnLayout.ts), as
  * the main pane loses height to an alert and a phone's tabs or rail:
  *
- * - wide (a tablet): the step beside the caption and four readouts in a row,
+ * - wide (a tablet): the step beside the caption and five readouts in a row,
  *   across the pane up to MAX_WIDTH, so the numbers and the curves stay
  *   within a glance on a wide screen;
  * - narrow (an upright phone, under NARROW_BELOW): the step on a line of its
  *   own and the readouts two by two;
- * - short (a phone on its side, under SHORT_BELOW): four readouts in a row in
+ * - short (a phone on its side, under SHORT_BELOW): five readouts in a row in
  *   the smaller sizes, with less air, so 120 px of plot and the coach's note
  *   still fit under them.
  *

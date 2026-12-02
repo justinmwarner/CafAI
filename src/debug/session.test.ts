@@ -145,6 +145,23 @@ describe('startDebug', () => {
     expect(lines[0]).toMatch(/^\[CafAI\] debug: on; /);
   });
 
+  it('asks Decaid only once askAfter settles, so the mock build asks its own worker', async () => {
+    let started!: () => void;
+    const get = vi.fn(async () => ({ enabled: true }));
+    start({
+      deviceStorage: memoryStorage(),
+      kv: { get: get as unknown as StartDebugOptions['kv']['get'], set: async () => undefined },
+      askAfter: new Promise<void>((resolve) => (started = resolve)),
+    });
+    await flush();
+    expect(get).not.toHaveBeenCalled();
+    expect(session!.enabled()).toBe(false);
+    started();
+    await flush();
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(session!.enabled()).toBe(true);
+  });
+
   it('turns off when Decaid says so, and forgets it here', async () => {
     const deviceStorage = memoryStorage(ON);
     const { page } = start({ deviceStorage, flags: { enabled: false } });

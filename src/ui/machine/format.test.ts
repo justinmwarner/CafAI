@@ -1,14 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeMachineState,
+  describeMachineStateBrief,
   formatSeconds,
   formatTemperature,
   formatWaterLevel,
   formatWeight,
   isHeatingUp,
   isWaterLow,
+  readyInText,
   splitUnit,
 } from './format.ts';
+
+describe('describeMachineStateBrief', () => {
+  it('is the state line\'s words, a shot being "Pulling a shot" from start to end', () => {
+    expect(describeMachineStateBrief('espresso', 'preinfusion', true)).toBe('Pulling a shot');
+    expect(describeMachineStateBrief('skipStep', 'pouring', true)).toBe('Pulling a shot');
+    expect(describeMachineStateBrief('sleeping', 'idle', true)).toBe('Sleeping');
+    expect(describeMachineStateBrief('idle', 'preparingForShot', true)).toBe('Heating');
+    expect(describeMachineStateBrief('idle', 'idle', true)).toBe('Ready');
+    expect(describeMachineStateBrief('steam', 'pouring', true)).toBe('Steaming');
+    expect(describeMachineStateBrief('espresso', 'pouring', false)).toBe('Not connected');
+  });
+});
+
+describe('readyInText', () => {
+  it('says the whole minutes, rounded up, and under a minute', () => {
+    expect(readyInText(150_000)).toBe('Ready in about 3 min');
+    expect(readyInText(60_001)).toBe('Ready in about 2 min');
+    expect(readyInText(60_000)).toBe('Ready in about 1 min');
+    expect(readyInText(59_999)).toBe('Ready in under a minute');
+  });
+});
 
 describe('isHeatingUp', () => {
   it("is the machine's to say: heating, preheating, or a DE1 idle while it prepares its water", () => {

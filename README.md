@@ -238,8 +238,10 @@ no API key ([docs/DEMO.md](docs/DEMO.md)).
    does at the machine, with your own words as the reason. With °F chosen
    in Settings > Display > Units it speaks °F (1 °C hotter is 1.8 °F hotter),
    while the change itself goes to the machine in °C. You see a
-   plain-language diff and confirm it before anything is uploaded. Undo
-   returns to the previous version. Link your grinder from Decaid's grinder
+   plain-language diff and confirm it before anything is uploaded. Every
+   version is kept: ask the coach to go back to one ("back to v2") and it
+   offers that recipe on the same kind of card, saved as a new version.
+   Declined a change and changed your mind? Ask for it again. Link your grinder from Decaid's grinder
    library in **Settings > Grinder** (add it there if the library lacks it,
    or tap **Add to Decaid** on the coach's card when you name it in the
    chat) and grind moves come with the new setting worked out on its own

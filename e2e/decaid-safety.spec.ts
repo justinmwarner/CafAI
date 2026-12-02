@@ -242,7 +242,7 @@ test("Decaid gone while the machine is connected: Can't reach Decaid once that l
   for (const id of STARTS) await expect(row.getByTestId(id)).toBeDisabled();
   await expect(row.getByTestId(TID.espressoButton)).toHaveAccessibleDescription("Can't reach Decaid.");
   await expect(card.getByTestId(TID.tareButton)).toBeDisabled();
-  await expect(card.getByTestId(TID.sleepWakeButton)).toBeDisabled();
+  await expect(row.getByTestId(TID.sleepWakeButton)).toBeDisabled();
   // The card keeps Decaid's last word; the alert says why.
   await expect(card.getByTestId(TID.connectionStatus)).toContainText('DE1 connected');
 
@@ -250,6 +250,7 @@ test("Decaid gone while the machine is connected: Can't reach Decaid once that l
   await expect(alert).toHaveCount(0, BACK_WITHIN);
   for (const id of STARTS) await expect(row.getByTestId(id)).toBeEnabled();
   await expect(card.getByTestId(TID.tareButton)).toBeEnabled();
+  await expect(row.getByTestId(TID.sleepWakeButton)).toBeEnabled();
 });
 
 test('Decaid back saying the machine went away meanwhile: the machine alert at once, never a moment of a live row', async ({ page }) => {

@@ -36,13 +36,11 @@ describe('SourcesLine (D203)', () => {
         messages={[reply]}
         busy={false}
         placeholder="Say how it tasted"
-        canUndo={false}
         onSend={vi.fn()}
         onPickTemplate={vi.fn()}
         onAnswerOptions={vi.fn()}
         onConfirm={vi.fn()}
         onDecline={vi.fn()}
-        onUndo={vi.fn()}
         onRateShot={vi.fn()}
       />,
     );

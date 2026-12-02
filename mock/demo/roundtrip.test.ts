@@ -109,7 +109,6 @@ describe('opening the demo', () => {
     expect(state.error).toBeNull();
     expect(state.phase).toBe('awaiting_feedback');
     expect(state.activeVersion?.title).toBe('Kiambu AA v4');
-    expect(state.canUndo).toBe(true);
     expect(state.hasApiKey).toBe(true);
 
     beats.shift()!();
@@ -153,7 +152,7 @@ describe('answering the open question', () => {
     expect(versions.map((version) => [version.version, version.status])).toEqual([
       [1, 'superseded'],
       [2, 'superseded'],
-      [3, 'undone'],
+      [3, 'superseded'],
       [4, 'superseded'],
       [5, 'active'],
     ]);

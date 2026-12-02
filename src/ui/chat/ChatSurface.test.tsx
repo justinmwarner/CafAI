@@ -7,7 +7,6 @@ import type { CoachUiMessage } from '../../app/types.ts';
 import { TID } from '../testIds.ts';
 import {
   ChatSurface,
-  latestAppliedDiffId,
   THINKING_NOTE_AFTER_S,
   THINKING_SLOW_AFTER_S,
   toChatMessages,
@@ -56,14 +55,12 @@ function renderSurface(props: Partial<ChatSurfaceProps> = {}) {
     onAnswerOptions: vi.fn(),
     onConfirm: vi.fn(),
     onDecline: vi.fn(),
-    onUndo: vi.fn(),
     onRateShot: vi.fn(),
   };
   const all: ChatSurfaceProps = {
     messages: conversation('diff'),
     busy: false,
     placeholder: 'Ask the coach',
-    canUndo: false,
     ...handlers,
     ...props,
   };
@@ -307,23 +304,11 @@ describe('ChatSurface', () => {
     expect(within(screen.getByTestId(TID.shotCard)).getByTestId(TID.visualizerLink)).toHaveAttribute('href', url);
   });
 
-  it('offers Undo only on the latest applied card, and only when undo is possible', async () => {
-    const applied = conversation('applied');
-    const older = applied.map((m) =>
-      m.parts.some((p) => p.kind === 'diff')
-        ? { ...m, id: 'older', parts: m.parts.map((p) => (p.kind === 'diff' ? { ...p, requestId: 'tu-old' } : p)) }
-        : m,
-    );
-    const messages = [...older.filter((m) => m.id === 'older'), ...applied];
-    const { handlers, rerender } = renderSurface({ messages, canUndo: true });
-    const cards = screen.getAllByTestId(TID.diffCard);
-    expect(cards).toHaveLength(2);
-    expect(within(cards[0]!).queryByTestId(TID.diffUndo)).toBeNull();
-    await userEvent.click(within(cards[1]!).getByTestId(TID.diffUndo));
-    expect(handlers.onUndo).toHaveBeenCalledTimes(1);
-
-    rerender({ messages, canUndo: false });
-    expect(screen.queryByTestId(TID.diffUndo)).toBeNull();
+  it('offers no Undo on an applied card: the coach brings an earlier version back (D300)', () => {
+    renderSurface({ messages: conversation('applied') });
+    const card = screen.getByTestId(TID.diffCard);
+    expect(card).toHaveAttribute('data-status', 'applied');
+    expect(within(card).queryByRole('button', { name: /undo/i })).toBeNull();
   });
 
   it('never turns model text into HTML', () => {
@@ -543,15 +528,13 @@ describe('ChatSurface: the stats card and the Stats prompt', () => {
     expect(screen.getAllByText('Coach')).toHaveLength(1);
   });
 
-  it('leaves Graph and Undo on the newest real cards', () => {
+  it('leaves Graph on the newest real cards', () => {
     renderSurface({
       messages: conversation('applied'),
       statsCard: true,
-      canUndo: true,
       graphShotId: 'shot-1',
       onOpenGraph: vi.fn(),
     });
-    expect(screen.getByTestId(TID.diffUndo)).toBeInTheDocument();
     expect(within(screen.getByTestId(TID.shotCard)).getByTestId(TID.openShotGraph)).toBeInTheDocument();
   });
 
@@ -676,6 +659,63 @@ describe('ChatSurface: the stats card and the Stats prompt', () => {
     await userEvent.click(screen.getByTestId(TID.statsPrompt));
     rerender({ messages, onStats: vi.fn(), statsCard: true });
     expect(scroller.scrollTop).toBe(700);
+  });
+});
+
+describe('ChatSurface: back to the latest message (D297)', () => {
+  /** jsdom lays nothing out: a 300 px view over 1000 px of thread, scrolled to `top`. */
+  function scrolledTo(top: number): HTMLElement {
+    const scroller = screen.getByTestId(TID.chat).querySelector<HTMLElement>('.MuiChatMessageList-scroller')!;
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => 1000 });
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 300 });
+    // From the end, as a reader scrolls up.
+    Object.defineProperty(scroller, 'scrollTop', { configurable: true, writable: true, value: 700 });
+    fireEvent.scroll(scroller);
+    scroller.scrollTop = top;
+    scroller.scrollTo = ((options: ScrollToOptions) => {
+      scroller.scrollTop = Math.min(700, options.top ?? 0);
+      fireEvent.scroll(scroller);
+    }) as typeof scroller.scrollTo;
+    fireEvent.scroll(scroller);
+    return scroller;
+  }
+
+  it('is in the prompt row, never over the thread, in a place kept for it whether it shows or not', () => {
+    const messages = conversation('options');
+    renderSurface({ messages, onStats: vi.fn() });
+    const thread = screen.getByRole('log', { name: 'Conversation with the coach' });
+    const slot = screen.getByTestId(TID.latestCueSlot);
+    expect(slot.parentElement).toBe(screen.getByTestId(TID.statsPrompt).parentElement);
+    expect(screen.queryByTestId(TID.latestCue)).toBeNull();
+
+    scrolledTo(100);
+    const cue = screen.getByTestId(TID.latestCue);
+    expect(slot).toContainElement(cue);
+    expect(thread.contains(cue)).toBe(false);
+    expect(cue).toHaveAccessibleName('Go to the latest message');
+    expect(cue).toHaveTextContent('Latest');
+    // x-chat's own arrow, which lay over the thread, is gone.
+    expect(document.querySelector('.MuiChatScrollToBottomAffordance-root')).toBeNull();
+  });
+
+  it('counts what arrived below the view, and goes there when tapped', async () => {
+    const messages = conversation('options');
+    const { rerender } = renderSurface({ messages, onStats: vi.fn() });
+    const scroller = scrolledTo(100);
+    rerender({ messages: [...messages, textMessage('new-1', 'assistant', 'One more thing.')], onStats: vi.fn() });
+    const cue = screen.getByTestId(TID.latestCue);
+    expect(cue).toHaveTextContent('1 new');
+    expect(cue).toHaveAccessibleName('Go to the latest message, 1 new');
+
+    await userEvent.click(cue);
+    expect(scroller.scrollTop).toBe(700);
+    expect(screen.queryByTestId(TID.latestCue)).toBeNull();
+  });
+
+  it('is there without a Stats prompt too', () => {
+    renderSurface({ messages: conversation('options') });
+    scrolledTo(100);
+    expect(screen.getByTestId(TID.latestCue)).toBeInTheDocument();
   });
 });
 
@@ -837,9 +877,3 @@ describe('toChatMessages', () => {
   });
 });
 
-describe('latestAppliedDiffId', () => {
-  it('finds the most recent applied diff', () => {
-    expect(latestAppliedDiffId(conversation('applied'))).toBe('tu-adjust');
-    expect(latestAppliedDiffId(conversation('diff'))).toBeNull();
-  });
-});

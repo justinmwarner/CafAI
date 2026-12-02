@@ -4,26 +4,26 @@
  * machine's and the scale's links, the state line (and how long until the
  * machine is ready, when Decaid's time-to-ready plugin can say), Group (with
  * its target), Steam, Water (Refill when low) and Scale, the profile on the
- * machine, and Tare and Sleep or Wake; under them, while a step of machine
- * care is due, its line (CareDueLine.tsx). Everything in it updates live.
+ * machine, and Tare; under them, while a step of machine care is due, its
+ * line (CareDueLine.tsx). Everything in it updates live. Sleep and Wake are
+ * the top bar's (MachineRow.tsx), always in reach, and so is the state in
+ * words (BarState.tsx).
  *
  * Laid out for its own width, not the window's (useOwnLayout.ts): four
- * readouts in a row where the card has the room, two by two on a phone, and
- * there Sleep is its icon alone. A failed Tare or Sleep shows in the alert
- * under the top bar (MachineAlerts), like every machine problem: the card
- * comes and goes with the chat, and a failure must not go with it.
+ * readouts in a row where the card has the room, two by two on a phone. A
+ * failed Tare shows in the alert under the top bar (MachineAlerts), like
+ * every machine problem: the card comes and goes with the chat, and a
+ * failure must not go with it.
  */
 import { useId, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import BedtimeRounded from '@mui/icons-material/BedtimeRounded';
-import WbSunnyRounded from '@mui/icons-material/WbSunnyRounded';
 import { useTelemetry } from '../../app/services.tsx';
 import { CareDueLine } from '../care/CareDueLine.tsx';
 import { TID } from '../testIds.ts';
-import { isHeatingUp } from './format.ts';
+import { CommandButton } from './CommandButton.tsx';
+import { isHeatingUp, readyInText } from './format.ts';
 import { LoadedProfile } from './LoadedProfile.tsx';
 import { ConnectionRow, MachineReadouts, StateLine } from './MachineStatus.tsx';
 import { useMachineCommands } from './useMachineCommands.ts';
@@ -43,11 +43,6 @@ const visuallyHidden = {
   clipPath: 'inset(50%)',
   whiteSpace: 'nowrap',
 } as const;
-
-/** "Ready in about 3 min": whole minutes, rounded up. */
-function readyInText(ms: number): string {
-  return ms < 60_000 ? 'Ready in under a minute' : `Ready in about ${Math.ceil(ms / 60_000)} min`;
-}
 
 /**
  * How long until the machine is ready (spec 6.3), at the end of the state
@@ -70,42 +65,30 @@ function ReadyIn() {
 }
 
 function CardButtons({ narrow }: { narrow: boolean }) {
-  const { model, pending, sleepWake, tare } = useMachineCommands();
+  const { model, pending, tare } = useMachineCommands();
   const tareHintId = useId();
-  const { label, command, enabled } = model.sleepWake;
-  const icon = label === 'Wake' ? <WbSunnyRounded /> : <BedtimeRounded />;
+  const busy = pending !== null;
   return (
     <Box sx={{ flex: 'none', display: 'flex', gap: 1, ml: 'auto' }}>
-      <Button
+      <CommandButton
+        actionName="Tare"
         data-testid={TID.tareButton}
         variant="tonal"
         disabled={!model.tareEnabled}
-        loading={pending === 'tare'}
+        busy={busy}
+        pending={pending === 'tare'}
         aria-describedby={model.tareReason ? tareHintId : undefined}
         onClick={tare}
         // A little narrower on a phone (still wider than a touch target), so the profile's title keeps its room.
         sx={narrow ? { minWidth: 0, px: 1.5 } : { px: 2 }}
       >
         Tare
-      </Button>
+      </CommandButton>
       {model.tareReason && (
         <Box component="span" id={tareHintId} sx={visuallyHidden}>
           {model.tareReason}
         </Box>
       )}
-      <Button
-        data-testid={TID.sleepWakeButton}
-        variant="tonal"
-        // Its icon alone on a phone: the label is its name.
-        aria-label={narrow ? label : undefined}
-        disabled={!enabled}
-        loading={pending === command}
-        startIcon={narrow ? undefined : icon}
-        onClick={sleepWake}
-        sx={narrow ? { minWidth: 48, px: 0 } : { px: 2 }}
-      >
-        {narrow ? icon : label}
-      </Button>
     </Box>
   );
 }

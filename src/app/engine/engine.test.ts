@@ -199,6 +199,8 @@ const coach: CoachPort = {
     lastProposalContext = context;
     // Grind moves need no lever: the coach's own validator works them out on Decaid's grinder (D62).
     if (input.variable === 'grind') return validateWithCoach(input, context);
+    // So does a version brought back (D301): this one-step profile is no template's shape, so its card lists the profile's differences.
+    if (input.variable === 'version') return validateWithCoach(input, context);
     if (input.variable === 'profile') {
       if (input.lever !== 'temp' || input.value === null) return { ok: false, errors: ['Only temp exists here.'] };
       if (Math.abs(input.value - context.profile.steps[0]!.temperature) > 2) {
@@ -948,7 +950,7 @@ describe('coach engine', () => {
       expect(events.indexOf('profile_loaded')).toBeLessThan(events.indexOf('shot_read'));
     });
 
-    it('counts a tapped taste as a taste and a message, then a confirmed change and its load, then an undo', async () => {
+    it('counts a tapped taste as a taste and a message, then a confirmed change and its load, then a version brought back', async () => {
       await throughProposal();
       expect(count('taste_given')).toBe(1);
       expect(count('coach_message')).toBe(2);
@@ -957,9 +959,23 @@ describe('coach engine', () => {
       expect(count('change_confirmed')).toBe(1);
       expect(count('recipe_kept')).toBe(0);
       expect(count('profile_loaded')).toBe(2);
-      scripts.push(() => [text('Back on v1.')]);
-      await engine.undo();
-      expect(count('change_undone')).toBe(1);
+      scripts.push(() => [
+        toolUse('t-back', TOOL.proposeAdjustment, {
+          variable: 'version',
+          lever: null,
+          value: 1,
+          grind: null,
+          summary: 'Go back to v1',
+          rationale: 'You asked for v1 again.',
+          expectedEffect: 'The machine runs the recipe of v1 again.',
+          tips: [],
+        }),
+      ]);
+      await engine.sendText('Back to v1, please.');
+      scripts.push(() => [text('Done. v3 is on the machine.')]);
+      await engine.confirmChange('t-back');
+      expect(count('version_restored')).toBe(1);
+      expect(count('change_confirmed')).toBe(1);
       expect(count('profile_loaded')).toBe(3);
     });
 
@@ -1222,7 +1238,7 @@ describe('coach engine', () => {
     expect(engine.getState().activeVersion?.title).toBe('Kiambu AA v2');
   });
 
-  it('applies a confirmed change as v2 and can undo back to v1', async () => {
+  it('applies a confirmed change as v2', async () => {
     await throughProposal();
     scripts.push(() => [text('Done. v2 is on the machine.')]);
     await engine.confirmChange('t-adj');
@@ -1233,10 +1249,9 @@ describe('coach engine', () => {
     expect(request.profile.steps[0]!.temperature).toBe(89);
     expect(request.parentId).toBe('profile:1');
 
-    let state = engine.getState();
+    const state = engine.getState();
     expect(state.activeVersion).toMatchObject({ version: 2, status: 'active', change: { lever: 'temp', from: 88, to: 89 } });
     expect(state.versions.map((v) => `${v.version}:${v.status}`)).toEqual(['1:superseded', '2:active']);
-    expect(state.canUndo).toBe(true);
     expect((await storage.iterations.listAll())[0]!.outcome).toBe('applied');
     expect(parsed(lastUserTurn(requests)[0])).toEqual({
       applied: true,
@@ -1246,20 +1261,6 @@ describe('coach engine', () => {
       onMachine: true,
       loadError: null,
     });
-
-    scripts.push(() => [text('Back on v1.')]);
-    await engine.undo();
-    state = engine.getState();
-    expect(state.activeVersion).toMatchObject({ version: 1, status: 'active' });
-    expect(state.versions.map((v) => `${v.version}:${v.status}`)).toEqual(['1:active', '2:undone']);
-    expect(state.canUndo).toBe(false);
-    const lastActivation = apiCalls.filter((c) => c.method === 'activateProfile').pop()!;
-    expect((lastActivation.args[0] as ProfileJson).steps[0]!.temperature).toBe(88);
-    expect((await storage.iterations.listAll())[0]!.outcome).toBe('undone');
-    const undoTurn = lastUserTurn(requests);
-    expect((undoTurn[0] as { text: string }).text).toBe('[event:undo]\n{"from":2,"to":1,"title":"Kiambu AA v1"}');
-    const diff = state.messages.flatMap((m) => m.parts).find((p) => p.kind === 'diff');
-    expect(diff).toMatchObject({ status: 'undone' });
   });
 
   it('declines a change and tells the model', async () => {
@@ -2097,20 +2098,17 @@ describe('coach engine', () => {
       expect(notices().at(-1)).toMatchObject({ tone: 'success', text: 'Loaded Kiambu AA v2 on the machine.' });
     });
 
-    it('waits for the machine on undo and on a bag switch too', async () => {
+    it('waits for the machine on a bag switch too', async () => {
       await throughProposal();
       scripts.push(() => [text('Done.')]);
       await engine.confirmChange('t-adj');
-      scripts.push(() => [text('Back on v1.')]);
-      await engine.undo();
-      expect(callsOf('loadProfileOnMachine')).toHaveLength(3);
-      expect(notices().slice(-2).map((p) => p.text)).toEqual(['Back on Kiambu AA v1.', 'Loaded Kiambu AA v1 on the machine.']);
+      expect(callsOf('loadProfileOnMachine')).toHaveLength(2);
 
       const kiambu = engine.getState().activeBag!.id;
       await anotherBag('Sumatra', 'londonium');
       await engine.selectBag(kiambu);
-      expect(callsOf('loadProfileOnMachine')).toHaveLength(5);
-      expect(notices().at(-1)).toMatchObject({ text: 'Loaded Kiambu AA v1 on the machine.' });
+      expect(callsOf('loadProfileOnMachine')).toHaveLength(4);
+      expect(notices().at(-1)).toMatchObject({ text: 'Loaded Kiambu AA v2 on the machine.' });
       expect(engine.getState().busy).toBe(false);
     });
 
@@ -4260,25 +4258,26 @@ describe('coach engine', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Undo marks only the iteration whose confirmed change made the version
+  // Going back to an earlier version, through the change card (D301)
   // -------------------------------------------------------------------------
 
-  describe('undo and the iterations', () => {
+  describe('going back to an earlier version (D301)', () => {
     const askTasteAgain = (id: string) =>
       toolUse(id, TOOL.askUser, { question: 'How did it taste?', options: ['Sour', 'Bitter', 'other'], multiSelect: false });
     /** Brew temperature to `value` °C: a new version on Confirm. */
     const tempTo = (id: string, value: number) => toolUse(id, TOOL.proposeAdjustment, { ...(proposeTemp as { input: object }).input, value });
-    /** A by-hand move at the grinder: no new version. */
-    const grindFiner = toolUse('t-grind', TOOL.proposeAdjustment, {
-      variable: 'grind',
-      lever: null,
-      value: null,
-      grind: { direction: 'finer', amount: 1, setting: '13' },
-      summary: 'Grind 1 step finer, to 13',
-      rationale: 'It ran fast.',
-      expectedEffect: 'A slower shot that extracts a little more.',
-      tips: [],
-    });
+    /** Version `n` of this bag back on the machine, as a new version on Confirm. */
+    const backTo = (id: string, n: number) =>
+      toolUse(id, TOOL.proposeAdjustment, {
+        variable: 'version',
+        lever: null,
+        value: n,
+        grind: null,
+        summary: `Go back to v${n}`,
+        rationale: `You asked for v${n} again.`,
+        expectedEffect: `The machine runs the recipe of v${n} again.`,
+        tips: [],
+      });
 
     /** A shot on the active version a minute after the last one; the coach asks how it tasted. */
     async function pullShot(shotId: string, askId: string) {
@@ -4296,82 +4295,116 @@ describe('coach engine', () => {
       expect(engine.getState().activeVersion?.version).toBe(2);
     }
 
-    async function undo(reply: string) {
-      scripts.push(() => [text(reply)]);
-      await engine.undo();
-    }
-
     const versionStatuses = () => engine.getState().versions.map((v) => `${v.version}:${v.status}`);
-    const outcomes = async () => (await storage.iterations.listAll()).map((i) => [i.shotId, i.change?.variable ?? null, i.outcome]);
+    const diffCard = (id: string) => allParts().find((p): p is Extract<CoachUiPart, { kind: 'diff' }> => p.kind === 'diff' && p.requestId === id);
+    const activations = () => apiCalls.filter((c) => c.method === 'activateProfile');
+    const lastProfile = () => activations().at(-1)!.args[0] as ProfileJson;
 
-    it('marks the iteration whose confirmed change made the version', async () => {
+    it('offers v1 on a change card when asked, and loads nothing before Confirm', async () => {
       await throughV2();
-      await undo('Back on v1.');
-      expect(versionStatuses()).toEqual(['1:active', '2:undone']);
-      expect(await outcomes()).toEqual([['shot-1', 'profile', 'undone']]);
+      const before = activations().length;
+      scripts.push(() => [text('Here is v1 again.'), backTo('t-back', 1)]);
+      await engine.sendText('Can we go back to v1?');
+      expect(engine.getState().phase).toBe('awaiting_confirmation');
+      expect(diffCard('t-back')).toMatchObject({
+        status: 'pending',
+        summary: 'Go back to v1',
+        versionLabel: 'Kiambu AA v3',
+        lines: ['The recipe of Kiambu AA v1', 'Step 1 (Pouring) temperature: 89.0 °C -> 88.0 °C'],
+        manualSteps: [],
+      });
+      expect(activations()).toHaveLength(before);
+      expect(engine.getState().activeVersion?.version).toBe(2);
     });
 
-    it('marks only the later of two versioned changes in a row, and the earlier on a second undo', async () => {
+    it('brings v1 back as v3 on Confirm, then goes forward to v2 the same way', async () => {
       await throughV2();
+      scripts.push(() => [backTo('t-back', 1)]);
+      await engine.sendText('Go back to v1, please.');
+      scripts.push(() => [text('Done. v3 is on the machine.')]);
+      await engine.confirmChange('t-back');
+
+      let state = engine.getState();
+      expect(state.activeVersion).toMatchObject({
+        version: 3,
+        title: 'Kiambu AA v3',
+        status: 'active',
+        change: { variable: 'version', lever: null, from: 2, to: 1, summary: 'Go back to v1' },
+      });
+      expect(state.activeVersion?.parentVersionId).toBe(state.versions[1]!.id);
+      // v1's recipe, under v3's title; History keeps every version as it was.
+      expect(lastProfile().steps[0]!.temperature).toBe(88);
+      expect(lastProfile().title).toBe('Kiambu AA v3');
+      expect(versionStatuses()).toEqual(['1:superseded', '2:superseded', '3:active']);
+      expect(diffCard('t-back')).toMatchObject({ status: 'applied' });
+      expect(parsed(lastUserTurn(requests)[0])).toEqual({
+        applied: true,
+        variable: 'version',
+        version: 3,
+        title: 'Kiambu AA v3',
+        onMachine: true,
+        loadError: null,
+      });
+      expect(notices().at(-1)).toMatchObject({ text: 'Loaded Kiambu AA v3 on the machine.' });
+
+      // The version brought back can be left again: v2's recipe as v4.
+      scripts.push(() => [backTo('t-fwd', 2)]);
+      await engine.sendText('Actually, back to v2.');
+      expect(diffCard('t-fwd')).toMatchObject({ versionLabel: 'Kiambu AA v4', lines: ['The recipe of Kiambu AA v2', 'Step 1 (Pouring) temperature: 88.0 °C -> 89.0 °C'] });
+      scripts.push(() => [text('Done.')]);
+      await engine.confirmChange('t-fwd');
+      state = engine.getState();
+      expect(state.activeVersion).toMatchObject({ version: 4, change: { variable: 'version', from: 3, to: 2 } });
+      expect(lastProfile().steps[0]!.temperature).toBe(89);
+      expect(versionStatuses()).toEqual(['1:superseded', '2:superseded', '3:superseded', '4:active']);
+
+      // A lever change goes on from the version brought back.
       await pullShot('shot-2', 't-ask-2');
       scripts.push(() => [tempTo('t-adj-2', 90)]);
       await engine.answerOptions('t-ask-2', ['Sour'], null);
-      scripts.push(() => [text('Done.')]);
-      await engine.confirmChange('t-adj-2');
-      expect(engine.getState().activeVersion?.version).toBe(3);
-
-      await undo('Back on v2.');
-      expect(versionStatuses()).toEqual(['1:superseded', '2:active', '3:undone']);
-      expect(await outcomes()).toEqual([
-        ['shot-1', 'profile', 'applied'],
-        ['shot-2', 'profile', 'undone'],
-      ]);
-
-      await undo('Back on v1.');
-      expect(versionStatuses()).toEqual(['1:active', '2:undone', '3:undone']);
-      expect(await outcomes()).toEqual([
-        ['shot-1', 'profile', 'undone'],
-        ['shot-2', 'profile', 'undone'],
-      ]);
+      expect(diffCard('t-adj-2')).toMatchObject({ versionLabel: 'Kiambu AA v5', lines: ['Brew temperature: 89 °C -> 90 °C'] });
     });
 
-    it('changes no iteration when the version came from a typed request, not even a by-hand change before it (D76)', async () => {
+    it('Not now on it keeps the version on the machine', async () => {
       await throughV2();
-      // Shot 2 on v2: a by-hand grind move, confirmed.
-      await pullShot('shot-2', 't-ask-2');
-      scripts.push(() => [grindFiner]);
-      await engine.answerOptions('t-ask-2', ['Sour'], null);
-      scripts.push(() => [text('Turn the dial, then pull another shot.')]);
-      await engine.confirmChange('t-grind');
-      // Shot 3 on v2: v3 proposed, Not now.
-      await pullShot('shot-3', 't-ask-3');
-      scripts.push(() => [tempTo('t-adj-3', 90)]);
-      await engine.answerOptions('t-ask-3', ['Sour'], null);
+      scripts.push(() => [backTo('t-back', 1)]);
+      await engine.sendText('Go back to v1.');
       scripts.push(() => [text('Staying on v2.')]);
-      await engine.declineChange('t-adj-3');
-      // Typed: v3 again, confirmed. No iteration waits for a decision, so none records it.
-      scripts.push(() => [tempTo('t-adj-3b', 90)]);
-      await engine.sendText('I want the hotter one after all.');
-      scripts.push(() => [text('Done.')]);
-      await engine.confirmChange('t-adj-3b');
-      expect(engine.getState().activeVersion?.version).toBe(3);
+      await engine.declineChange('t-back');
+      expect(engine.getState().activeVersion?.version).toBe(2);
+      expect(versionStatuses()).toEqual(['1:superseded', '2:active']);
+      expect(parsed(lastUserTurn(requests)[0])).toEqual({ applied: false, reason: 'The user declined.' });
+    });
 
-      await undo('Back on v2.');
-      expect(versionStatuses()).toEqual(['1:superseded', '2:active', '3:undone']);
-      expect(await outcomes()).toEqual([
-        ['shot-1', 'profile', 'applied'],
-        ['shot-2', 'grind', 'applied'],
-        ['shot-3', null, 'declined'],
+    it('sends the coach back an error for the version on the machine, or one the bag does not have', async () => {
+      await throughV2();
+      scripts.push(() => [backTo('t-same', 2)]);
+      scripts.push(() => [backTo('t-none', 7)]);
+      scripts.push(() => [text('You are on v2 already.')]);
+      await engine.sendText('Back to v2?');
+      const errors = requests.slice(-2).map((turn) => turn[turn.length - 1]!.content[0] as { tool_use_id: string; is_error?: boolean; content: string });
+      expect(errors.map((e) => [e.tool_use_id, e.is_error])).toEqual([
+        ['t-same', true],
+        ['t-none', true],
       ]);
-      // The rest of Undo is as before: the v3 card that was applied says undone.
-      const diffs = allParts().filter((p): p is Extract<CoachUiPart, { kind: 'diff' }> => p.kind === 'diff');
-      expect(diffs.map((d) => [d.requestId, d.status])).toEqual([
-        ['t-adj', 'applied'],
-        ['t-grind', 'applied'],
-        ['t-adj-3', 'declined'],
-        ['t-adj-3b', 'undone'],
-      ]);
-      expect(notices().at(-2)).toMatchObject({ text: 'Back on Kiambu AA v2.' });
+      expect(errors[0]!.content).toContain('v2 is already on the machine');
+      expect(errors[1]!.content).toContain('this bag has no v7. This bag has v1 and v2.');
+      expect(allParts().some((p) => p.kind === 'diff' && (p.requestId === 't-same' || p.requestId === 't-none'))).toBe(false);
+    });
+
+    it('shows a declined change again when the coach proposes it again on request', async () => {
+      await throughProposal();
+      scripts.push(() => [text('OK, we keep v1.')]);
+      await engine.declineChange('t-adj');
+      expect(diffCard('t-adj')).toMatchObject({ status: 'declined' });
+
+      scripts.push(() => [text('Sure, here it is again.'), tempTo('t-adj-again', 89)]);
+      await engine.sendText('Go ahead with it after all.');
+      expect(diffCard('t-adj-again')).toMatchObject({ status: 'pending', versionLabel: 'Kiambu AA v2' });
+      scripts.push(() => [text('Done.')]);
+      await engine.confirmChange('t-adj-again');
+      expect(engine.getState().activeVersion).toMatchObject({ version: 2, change: { lever: 'temp', from: 88, to: 89 } });
+      expect(diffCard('t-adj')).toMatchObject({ status: 'declined' });
     });
   });
 
@@ -4455,19 +4488,6 @@ describe('coach engine', () => {
       expect(card('t-ask-2')).not.toHaveProperty('expired');
       // The coach hears what it always heard.
       expect(parsed(lastUserTurn(requests)[0])).toEqual({ answered: false, note: 'A new shot was pulled instead.' });
-    });
-
-    it('records that a card was set aside because the barista tapped Undo', async () => {
-      await throughProposal();
-      scripts.push(() => [text('Done. One more step while we are here:'), toolUse('t-adj-2', TOOL.proposeAdjustment, { ...(proposeTemp as { input: object }).input, value: 90 })]);
-      await engine.confirmChange('t-adj');
-      expect(engine.getState().canUndo).toBe(true);
-      expect(card('t-adj-2')).toMatchObject({ status: 'pending' });
-
-      scripts.push(() => [text('Back on v1.')]);
-      await engine.undo();
-      expect(card('t-adj-2')).toMatchObject({ status: 'expired', setAsideReason: 'undo' });
-      expect(parsed(lastUserTurn(requests)[0])).toEqual({ answered: false, note: 'The user undid the last change.' });
     });
 
     it('records that a card was set aside for anything else: here another card of the same turn was answered', async () => {

@@ -7,7 +7,9 @@
  * - The budget: the drinks' stepper as a field of its own look (DrinkFields.tsx
  *   cannot hold "none"), whole dollars from $1 to $1,000, a dollar a tap, any
  *   whole dollar typed (kept within the range), and none when the field is
- *   cleared or No budget is tapped. From none, Raise starts at $1.
+ *   cleared or No budget is tapped. From none, Raise starts at $1. What it
+ *   cannot read, or could read two ways ("1.000"), changes nothing, and the
+ *   line under them says so (D287).
  * - A meter of the month's spend against it, success, then warning from 80 %,
  *   error at 100 %, with the words beside it ("37 % of $5.00").
  * - Pause the coach at the budget: the switch, held while there is no budget.
@@ -39,6 +41,7 @@ import { useSpendSummary } from '../../spend/useSpend.ts';
 import { BUDGET_USD, DEFAULT_BUDGET } from '../../storage/settings.ts';
 import type { CoachBudget } from '../../storage/types.ts';
 import { DASH } from '../machine/format.ts';
+import { readDollars } from './readNumber.ts';
 import { SaveLine, useSaveNote } from './SaveLine.tsx';
 import { useSubheadingLevel } from './Section.tsx';
 import { budgetPercent, sayDay } from './usageFormat.ts';
@@ -79,6 +82,8 @@ const NBSP = '\xa0';
 export const NO_BUDGET_LINE = `No budget. Set one to be told in the chat at 80${NBSP}% and 100${NBSP}% of it.`;
 /** Under the pause switch: what it does. */
 export const PAUSE_LINE = 'At the budget the coach sends nothing more until you raise it or a new month begins. Shots still save.';
+/** In the line under them when what was typed is not an amount CafAI can read. */
+export const BUDGET_UNREAD = 'CafAI could not read that amount, so the budget did not change. Type whole dollars, like 8 or 1,000.';
 const PAUSE_NEEDS_BUDGET = 'Set a budget to use this.';
 const pausedLine = (resumesOn: string) =>
   `Paused now: the coach starts again on ${sayDay(resumesOn)}, or as soon as you raise the budget or turn this off.`;
@@ -99,14 +104,6 @@ function errorText(error: unknown): string {
 /** Whole dollars within BUDGET_USD. */
 function clampBudget(usd: number): number {
   return Math.min(BUDGET_USD.max, Math.max(BUDGET_USD.min, Math.round(usd)));
-}
-
-/** What was typed: none (an empty field), a number of dollars ("$12", "1,000", "7.6"), or not a number. */
-function readDollars(text: string): number | 'none' | 'invalid' {
-  const bare = text.trim().replace(/^\$/, '').replace(/[,\s]/g, '');
-  if (bare === '') return 'none';
-  const value = Number(bare);
-  return Number.isFinite(value) ? value : 'invalid';
 }
 
 const spokenBudget = (usd: number) => `${usd} ${usd === 1 ? 'dollar' : 'dollars'} a month`;
@@ -162,10 +159,14 @@ interface BudgetFieldProps {
   disabled: boolean;
   /** The heading that names it. */
   labelledBy: string;
+  /** What was last typed could not be read; the line with this id says so. */
+  unread: boolean;
+  unreadId: string;
+  onUnread(unread: boolean): void;
   onCommit(next: number | null): void;
 }
 
-function BudgetField({ value, disabled, labelledBy, onCommit }: BudgetFieldProps) {
+function BudgetField({ value, disabled, labelledBy, unread, unreadId, onUnread, onCommit }: BudgetFieldProps) {
   /** What is being typed, until it is sent or left; otherwise the field shows the budget. */
   const [draft, setDraft] = useState<string | null>(null);
   const known = value !== undefined;
@@ -176,11 +177,17 @@ function BudgetField({ value, disabled, labelledBy, onCommit }: BudgetFieldProps
     setDraft(null);
     if (next !== value) onCommit(next);
   };
-  /** What was typed, once the field is left (or Enter): kept within the range, empty for none, put back when it is not a number. */
+  /** What was typed gives way to the budget, and the line says why. */
+  const refuse = () => {
+    setDraft(null);
+    onUnread(true);
+  };
+  /** What was typed, once the field is left (or Enter): kept within the range, empty for none, put back when it cannot be read. */
   const commit = (raw: string) => {
-    if (!known) return;
+    // Nothing typed, or Enter already sent it.
+    if (!known || draft === null) return;
     const typed = readDollars(raw);
-    if (typed === 'invalid') setDraft(null);
+    if (typed === 'invalid') refuse();
     else send(typed === 'none' ? null : clampBudget(typed));
   };
   /** A dollar from `from` (the budget, or what is typed); nothing at the end it points to. From none, Raise starts at $1. */
@@ -190,7 +197,8 @@ function BudgetField({ value, disabled, labelledBy, onCommit }: BudgetFieldProps
       if (direction === 1) send(BUDGET_USD.min);
       return;
     }
-    const next = clampBudget(from + direction);
+    // From a typed fraction, the next whole dollar that way: Up from 8.5 is 9, Down is 8.
+    const next = clampBudget(direction === 1 ? Math.floor(from) + 1 : Math.ceil(from) - 1);
     if (next !== from) send(next);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -201,7 +209,11 @@ function BudgetField({ value, disabled, labelledBy, onCommit }: BudgetFieldProps
     }
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    const typed = draft === null ? 'invalid' : readDollars(draft);
+    const typed = draft === null ? 'none' : readDollars(draft);
+    if (typed === 'invalid') {
+      refuse();
+      return;
+    }
     nudge(event.key === 'ArrowUp' ? 1 : -1, typeof typed === 'number' ? typed : (value ?? null));
   };
 
@@ -227,7 +239,11 @@ function BudgetField({ value, disabled, labelledBy, onCommit }: BudgetFieldProps
       value={shown}
       placeholder={known ? 'None' : undefined}
       disabled={held}
-      onChange={(event) => setDraft(event.target.value)}
+      error={unread}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onUnread(false);
+      }}
       // Without a FormControl, MUI calls this with no event when the field is disabled while focused.
       onBlur={(event?: { target: { value: string } }) => commit(event ? event.target.value : shown)}
       startAdornment={
@@ -251,6 +267,7 @@ function BudgetField({ value, disabled, labelledBy, onCommit }: BudgetFieldProps
         input: {
           role: 'spinbutton',
           'aria-labelledby': labelledBy,
+          'aria-describedby': unread ? unreadId : undefined,
           'aria-valuenow': typeof value === 'number' ? value : undefined,
           'aria-valuemin': BUDGET_USD.min,
           'aria-valuemax': BUDGET_USD.max,
@@ -272,10 +289,12 @@ export function BudgetControls() {
   useSpendSummary();
   const headingId = useId();
   const pauseNoteId = useId();
+  const lineId = useId();
   // Under the card's title: an h3 under a phone's h2, an h4 in a tablet's pane.
   const subheading = useSubheadingLevel();
   // As last read or saved here; null until the settings are read (held meanwhile).
   const [budget, setBudget] = useState<CoachBudget | null>(null);
+  const [unread, setUnread] = useState(false);
   const note = useSaveNote();
   const { failed } = note;
   const latestSave = useRef(0);
@@ -305,6 +324,7 @@ export function BudgetControls() {
   /** One field of the budget, saved alone on what storage holds, then the coach reads its settings again. */
   const save = async (patch: Partial<CoachBudget>) => {
     if (budget === null) return;
+    setUnread(false);
     const ticket = ++latestSave.current;
     // Shown at once; what storage holds after the save replaces it.
     setBudget({ ...budget, ...patch });
@@ -342,7 +362,15 @@ export function BudgetControls() {
           </Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
             <Box sx={{ flex: '0 1 184px', minWidth: 0 }}>
-              <BudgetField value={usd} disabled={budget === null} labelledBy={headingId} onCommit={(next) => void save({ monthlyUsd: next })} />
+              <BudgetField
+                value={usd}
+                disabled={budget === null}
+                labelledBy={headingId}
+                unread={unread}
+                unreadId={lineId}
+                onUnread={setUnread}
+                onCommit={(next) => void save({ monthlyUsd: next })}
+              />
             </Box>
             <Button
               variant="text"
@@ -385,7 +413,7 @@ export function BudgetControls() {
           </Typography>
         </Box>
       </Stack>
-      <SaveLine note={note.note} testId={BUDGET_TID.saved} />
+      <SaveLine id={lineId} note={unread ? { tone: 'error', text: BUDGET_UNREAD } : note.note} testId={BUDGET_TID.saved} />
     </Box>
   );
 }

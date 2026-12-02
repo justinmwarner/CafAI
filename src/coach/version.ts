@@ -27,6 +27,20 @@ export function versionTitle(bagName: string, n: number): string {
   return `${short.trimEnd()}${suffix}`;
 }
 
+/** A title's trailing version, " v12". */
+const VERSION_SUFFIX = / v\d+$/;
+
+/**
+ * A title cut before its version, so a screen can shorten the name and never
+ * the version: "Kiambu AA v2" is "Kiambu AA" and " v2". A title without one
+ * (a profile another app loaded) is all name.
+ */
+export function splitVersionTitle(title: string): { name: string; suffix: string } {
+  const match = VERSION_SUFFIX.exec(title);
+  if (!match || match.index === 0) return { name: title, suffix: '' };
+  return { name: title.slice(0, match.index), suffix: match[0] };
+}
+
 /**
  * A copy of `base` presented as one of CafAI's versions: the title, CafAI as
  * author, and notes naming the bag and the template (with the template's own

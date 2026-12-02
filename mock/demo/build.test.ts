@@ -141,14 +141,12 @@ describe('the coverage list (D76)', () => {
     const kiambu = conversationOf(demo, 'Kiambu AA').uiMessages;
     expect(noticeTexts('info', kiambu)).toEqual([
       'Kiambu AA v1 stops at 50 g: 2.8 x the 18.0 g dose in Decaid.',
-      'Back on Kiambu AA v2.',
     ]);
     expect(noticeTexts('success', kiambu)).toEqual([
       'Loaded Kiambu AA v1 on the machine.',
       'Loaded Kiambu AA v2 on the machine.',
       'Loaded Kiambu AA v2 on the machine.',
       'Loaded Kiambu AA v3 on the machine.',
-      'Loaded Kiambu AA v2 on the machine.',
       'Loaded Kiambu AA v4 on the machine.',
     ]);
     expect(noticeTexts('warning', kiambu)).toEqual([
@@ -199,20 +197,20 @@ describe('the coverage list (D76)', () => {
     expect(kiambu[kiambu.length - 1]!.parts).toEqual([open[0]]);
   });
 
-  it('has change cards applied (versioned and by hand), declined, undone, and v4 as the latest applied version', () => {
+  it('has change cards applied (versioned and by hand) and declined, and v4 as the latest applied version', () => {
     const cards = parts('diff', conversationOf(demo, 'Kiambu AA').uiMessages);
     expect(cards.map((card) => [card.versionLabel, card.status])).toEqual([
       ['Kiambu AA v2', 'applied'],
       [null, 'applied'],
       ['Kiambu AA v3', 'declined'],
-      ['Kiambu AA v3', 'undone'],
+      ['Kiambu AA v3', 'applied'],
       ['Kiambu AA v4', 'applied'],
     ]);
     const grind = cards[1]!;
     expect(grind.manualSteps).toEqual(['Set the grinder to 14.5 before the next shot (Decaid lists 0.5 steps for your Niche Zero).']);
     expect(grind.lines).toEqual(['Grind 1 step finer: 15 -> 14.5']);
     expect(cards[0]!.lines).toEqual(['Brew temperature: 92.0 °C -> 93.0 °C (every step +1.0 °C)']);
-    expect(cards[4]!.lines).toEqual(['Extraction flow: 2.2 ml/s -> 2.0 ml/s (ramp and flat flow)']);
+    expect(cards[4]!.lines).toEqual(['Extraction flow: 1.8 ml/s -> 2.0 ml/s (ramp and flat flow)']);
     expect(cards.every((card) => card.error === null)).toBe(true);
   });
 
@@ -306,17 +304,17 @@ describe('the transcript', () => {
 });
 
 describe('the versions and iterations', () => {
-  it('records Kiambu AA v1-v4 from the template, v4 active from v2', () => {
+  it('records Kiambu AA v1-v4 from the template, v4 active from v3', () => {
     const kiambu = demo.data.bags.find((bag) => bag.name === 'Kiambu AA')!;
     const versions = demo.data.versions.filter((version) => version.bagId === kiambu.id).sort((a, b) => a.version - b.version);
     expect(versions.map((version) => [version.title, version.status])).toEqual([
       ['Kiambu AA v1', 'superseded'],
       ['Kiambu AA v2', 'superseded'],
-      ['Kiambu AA v3', 'undone'],
+      ['Kiambu AA v3', 'superseded'],
       ['Kiambu AA v4', 'active'],
     ]);
     expect(kiambu.activeVersionId).toBe(versions[3]!.id);
-    expect(versions[3]!.parentVersionId).toBe(versions[1]!.id);
+    expect(versions[3]!.parentVersionId).toBe(versions[2]!.id);
     const template = getTemplate('blooming-espresso')!;
     const levers = versions.map((version) => readLeverValues(template, version.profile));
     expect(levers.map((values) => [values.temp, values.flow, values.yield])).toEqual([
@@ -335,7 +333,7 @@ describe('the versions and iterations', () => {
       // The keep card was confirmed: History says the recipe was kept, not "No decision yet".
       ['Santos', 1, 'kept'],
       ['Kiambu AA', 1, 'applied'],
-      // v3 was confirmed from a typed request, so no iteration made it and undoing it changes none: the grind move stays applied.
+      // v3 was confirmed from a typed request, so no iteration made it: the grind move stays applied.
       ['Kiambu AA', 2, 'applied'],
       ['Kiambu AA', 2, 'declined'],
       ['Kiambu AA', 4, 'pending'],

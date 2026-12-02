@@ -51,6 +51,8 @@ export interface ChangePlan {
   createsVersion: boolean;
   /** Adjustments the validator made, e.g. rounding to the lever's step. */
   notes?: string[];
+  /** Variable "version" only: the template of the version brought back, which the new version keeps (D301). */
+  templateId?: string;
 }
 
 export interface ProposalContext {
@@ -65,6 +67,10 @@ export interface ProposalContext {
    * against the grinder's grid. Null when none is linked or it is not read.
    */
   grinder?: GrinderInfo | null;
+  /** The bag's versions, any of which but the active one a proposal can bring back (D301). */
+  versions?: readonly Pick<ProfileVersion, 'version' | 'title' | 'templateId' | 'profile'>[];
+  /** The active version's number. */
+  activeVersion?: number | null;
 }
 
 export type ProposalValidation = { ok: true; plan: ChangePlan } | { ok: false; errors: string[] };

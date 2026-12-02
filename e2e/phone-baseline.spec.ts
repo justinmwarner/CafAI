@@ -83,11 +83,12 @@ function bottomInset(page: Page): Promise<number> {
 
 test('every tab shows its screen, with Exit and Decaid settings, and nothing runs off the side', async ({ page }) => {
   await openApp(page);
-  // The phone's navigation, not the tablet's, and the machine row in the top bar as icons.
-  await expect(page.getByTestId(TID.navCoach)).toHaveCount(0);
-  await expect(machineRow(page)).toHaveAttribute('data-icons', 'true');
-  // The page fills the phone's screen, so the home indicator's room is inferred: 34 px upright, 21 px on its side.
   const { width, height } = page.viewportSize()!;
+  // The phone's navigation, not the tablet's, and the machine row in the top bar: icons upright, words on its side.
+  await expect(page.getByTestId(TID.navCoach)).toHaveCount(0);
+  if (height > width) await expect(machineRow(page)).toHaveAttribute('data-icons', 'true');
+  else await expect(machineRow(page)).not.toHaveAttribute('data-icons');
+  // The page fills the phone's screen, so the home indicator's room is inferred: 34 px upright, 21 px on its side.
   const inset = await bottomInset(page);
   expect(inset).toBe(height > width ? 34 : 21);
 
@@ -106,6 +107,7 @@ test('every tab shows its screen, with Exit and Decaid settings, and nothing run
       await expect(page.getByTestId(TID.exitToSkins), where).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId(TID.decaidSettings), where).toBeInViewport({ ratio: 1 });
       await expect(machineRow(page), where).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId(TID.barStateWord), where).toBeInViewport({ ratio: 1 });
       // Every tab stays whole on screen too, clear of the home indicator.
       for (const other of SCREENS) {
         const tabButton = page.getByTestId(other.tab);
@@ -131,26 +133,34 @@ test("each of Settings' groups is a page with its way back, under the Settings t
   }
 });
 
-test('the Shot tab has the big graph, and the top bar the machine row as named icons', async ({ page }) => {
+test('the Shot tab has the big graph, and the top bar the machine row: named icons upright, words on its side', async ({ page }) => {
   await openApp(page);
+  const { width, height } = page.viewportSize()!;
+  const upright = height > width;
   await goTo(page, 'shot');
   await expect(page.getByTestId(TID.shotView)).toBeVisible();
   await expect(page.getByTestId(TID.liveGraph)).toBeInViewport({ ratio: 1 });
-  // The full graph, with its four readouts.
+  // The full graph, with its five readouts.
   await expect(page.getByRole('list', { name: 'Shot readouts' })).toBeVisible();
-  // The four starts as icons, each named for screen readers and a full touch target; no Stop while nothing runs.
+  // The four starts and Sleep, each named and a full touch target; no Stop while nothing runs. Upright their icons
+  // alone, each its name in a tooltip on a hover; on its side, with the room, each icon over its word.
   for (const [name, id] of [
     ['Espresso', TID.espressoButton],
     ['Steam', TID.steamButton],
     ['Flush', TID.flushButton],
     ['Hot water', TID.hotWaterButton],
+    ['Sleep', TID.sleepWakeButton],
   ] as const) {
     const button = machineRow(page).getByRole('button', { name, exact: true });
     await expect(button).toHaveAttribute('data-testid', id);
-    await expect(button).toHaveText('');
+    await expect(button).toHaveText(upright ? '' : name);
     await expect(button).toBeInViewport({ ratio: 1 });
     const box = (await button.boundingBox())!;
     expect(Math.min(box.width, box.height), `${name} is a full touch target`).toBeGreaterThanOrEqual(43.5);
+    if (upright) {
+      await button.hover();
+      await expect(page.getByRole('tooltip').filter({ hasText: new RegExp(`^${name}$`) })).toBeVisible();
+    }
   }
   await expect(machineRow(page).getByTestId(TID.stopButton)).toHaveCount(0);
   // The ways out are icons too, named.
@@ -160,7 +170,46 @@ test('the Shot tab has the big graph, and the top bar the machine row as named i
   await expectNoSidewaysOverflow(page, 'the Shot tab');
 });
 
-test('the bag header keeps the picker, the version, Undo and New bag on one row', async ({ page }) => {
+test("Sleep and Wake are in the top bar, and the machine's state is in words there, on every tab", async ({ page }) => {
+  await openApp(page, '#/', 2);
+  const { width, height } = page.viewportSize()!;
+  const bar = page.getByRole('banner');
+  const row = machineRow(page);
+  const sleepWake = row.getByTestId(TID.sleepWakeButton);
+  const state = bar.getByTestId(TID.barStateWord);
+  // Beside the row on its side; upright, on a line of its own under it, still in the bar.
+  await expect(bar.getByTestId(TID.barState)).toHaveAttribute('data-placement', height > width ? 'line' : 'inline');
+  await expect(state).toHaveText('Ready');
+  // Readable from a step back: not the row's small labels.
+  expect(Number.parseFloat(await state.evaluate((el) => getComputedStyle(el.parentElement!).fontSize))).toBeGreaterThanOrEqual(15);
+
+  // Sleep, in reach without opening anything or scrolling the chat.
+  await expect(sleepWake).toBeInViewport({ ratio: 1 });
+  await sleepWake.tap();
+  await expect(state).toHaveText('Sleeping');
+  await expect(row.getByRole('button')).toHaveCount(1);
+  await expect(sleepWake).toHaveAccessibleName('Wake');
+  // On every tab, as it is in the bar.
+  for (const screen of ['shot', 'history', 'settings', 'coach'] as const) {
+    await goTo(page, screen);
+    await expect(state, screen).toHaveText('Sleeping');
+    await expect(state, screen).toBeInViewport({ ratio: 1 });
+    await expect(sleepWake, screen).toBeInViewport({ ratio: 1 });
+  }
+
+  // Wake: warming up, the minutes until it is ready, whole.
+  await expect(sleepWake).toBeEnabled();
+  await sleepWake.tap();
+  await expect(state).toHaveText('Heating');
+  const readyIn = bar.getByTestId(TID.barReadyIn);
+  await expect(readyIn).toHaveText(/^Ready in about [1-5] min$/);
+  await expect(readyIn).toBeInViewport({ ratio: 1 });
+  expect(await readyIn.evaluate((el) => el.scrollWidth <= el.clientWidth), 'the minutes are not cut short').toBe(true);
+  await expect(sleepWake).toHaveAccessibleName('Sleep');
+  await expectNoSidewaysOverflow(page, 'the top bar while heating');
+});
+
+test('the bag header keeps the picker, the version and New bag on one row', async ({ page }) => {
   await openApp(page);
   await saveApiKey(page);
   await goTo(page, 'coach');
@@ -169,7 +218,7 @@ test('the bag header keeps the picker, the version, Undo and New bag on one row'
   await page.getByTestId(TID.templatePick('blooming-espresso')).click();
   await expect(page.getByTestId(TID.activeVersion)).toContainText('Kiambu AA v1');
 
-  // A shot from Espresso in the top bar, a taste and a confirmed change: v2, so Undo shows.
+  // A shot from Espresso in the top bar, a taste and a confirmed change: v2, a longer version line.
   // The shot takes the screen by itself, and the coach comes back with its card.
   await pullShot(page);
   await expect(page.getByTestId(TID.shotCard)).toBeVisible({ timeout: 60_000 });
@@ -182,11 +231,10 @@ test('the bag header keeps the picker, the version, Undo and New bag on one row'
   const parts = {
     picker: page.getByTestId(TID.bagPicker),
     version: page.getByTestId(TID.activeVersion),
-    undo: header.getByRole('button', { name: 'Undo' }),
     newBag: header.getByRole('button', { name: 'New bag' }),
   };
-  await expect(parts.undo).toBeVisible();
-  await expect(parts.undo).toHaveAttribute('data-testid', TID.undoButton);
+  // No Undo: the coach brings an earlier version back (D300).
+  await expect(header.getByRole('button')).toHaveCount(1);
   await expect(parts.newBag).toHaveAttribute('data-testid', TID.newBag);
   const row = (await header.boundingBox())!;
   for (const [name, part] of Object.entries(parts)) {
@@ -196,14 +244,9 @@ test('the bag header keeps the picker, the version, Undo and New bag on one row'
     expect(Math.abs(box.y + box.height / 2 - (row.y + row.height / 2)), `${name} sits on the header's one row`).toBeLessThanOrEqual(4);
     expect(box.x + box.width, `${name} ends inside the header`).toBeLessThanOrEqual(row.x + row.width);
   }
-  for (const button of [parts.undo, parts.newBag]) {
-    const box = (await button.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(47.5);
-    expect(box.height).toBeGreaterThanOrEqual(47.5);
-  }
+  const newBag = (await parts.newBag.boundingBox())!;
+  expect(newBag.width).toBeGreaterThanOrEqual(47.5);
+  expect(newBag.height).toBeGreaterThanOrEqual(47.5);
   expect(row.height, 'the header is one row tall').toBeLessThanOrEqual(65);
   await expectNoSidewaysOverflow(page, 'the coach with a bag');
-
-  await parts.undo.click();
-  await expect(page.getByTestId(TID.activeVersion)).toContainText('Kiambu AA v1');
 });

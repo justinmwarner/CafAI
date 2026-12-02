@@ -94,6 +94,21 @@ export function describeMachineState(
   return STATE_WORDS[state] ?? humanize(state);
 }
 
+/**
+ * The machine state for the top bar, read from a step back: the state line's
+ * words, but a shot is "Pulling a shot" from start to end. Its phase and step
+ * change every few seconds, and the Shot view names them.
+ */
+export function describeMachineStateBrief(state: string | null | undefined, substate: string | null | undefined, connected: boolean): string {
+  if (connected && isShotMachineState(state)) return 'Pulling a shot';
+  return describeMachineState(state, substate, connected);
+}
+
+/** How long until the machine is ready (spec 6.3), "Ready in about 3 min": whole minutes, rounded up. */
+export function readyInText(ms: number): string {
+  return ms < 60_000 ? 'Ready in under a minute' : `Ready in about ${Math.ceil(ms / 60_000)} min`;
+}
+
 const finite = (value: number | null | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 

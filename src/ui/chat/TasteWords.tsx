@@ -35,6 +35,11 @@ export interface TastePromptsProps {
   onDraft(next: string): void;
 }
 
+export interface TastePromptsRowProps extends TastePromptsProps {
+  /** A row short of room (a phone held upright): Need help? reads Help (D297). */
+  narrow?: boolean;
+}
+
 /**
  * A word chip as an option chip is drawn (48 px, radius 24). It stays
  * tappable once chosen, and a tap leaves :hover behind on a touch screen, so
@@ -60,7 +65,7 @@ function labelWithChevron(label: string, open: boolean) {
  * the open words take a line of their own between the prompts and the
  * composer, right above where the tapped words land.
  */
-export function TastePrompts({ draft, onDraft }: TastePromptsProps) {
+export function TastePrompts({ draft, onDraft, narrow = false }: TastePromptsRowProps) {
   const [open, setOpen] = useState(false);
   const [helping, setHelping] = useState(false);
   const panelId = useId();
@@ -78,7 +83,8 @@ export function TastePrompts({ draft, onDraft }: TastePromptsProps) {
       <Chip
         variant="outlined"
         icon={<HelpOutlineRounded />}
-        label="Need help?"
+        label={narrow ? 'Help' : 'Need help?'}
+        aria-label="Need help?"
         aria-haspopup="dialog"
         data-testid={TID.tasteHelp}
         onClick={() => setHelping(true)}
@@ -113,6 +119,8 @@ export function TasteWords({ id, draft, onDraft }: TasteWordsProps) {
       data-testid={TID.tasteWords}
       sx={{
         flexBasis: '100%',
+        // Its own line under the prompts, the way back to the latest message included.
+        order: 2,
         minWidth: 0,
         bgcolor: 'background.paper',
         border: 1,

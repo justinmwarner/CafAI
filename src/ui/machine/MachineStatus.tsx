@@ -94,7 +94,8 @@ export function ConnectionRow() {
  * shot: reset temperature" on a phone) is cut short rather than wrapped, so
  * the readouts and the buttons under it never jump as the steps change. The
  * whole line is its title and what a screen reader hears, and the Shot view
- * names the step in full.
+ * names the step in full. Not a live region: the top bar's state is
+ * (BarState.tsx), on every screen, and one change is said once.
  */
 export function StateLine({ stepNames }: { stepNames: readonly string[] | null }) {
   const text = useTelemetry((s) =>
@@ -106,7 +107,7 @@ export function StateLine({ stepNames }: { stepNames: readonly string[] | null }
     ),
   );
   return (
-    <Typography data-testid={TID.machineState} variant="h5" component="p" aria-live="polite" noWrap title={text} sx={{ mt: 0.25 }}>
+    <Typography data-testid={TID.machineState} variant="h5" component="p" noWrap title={text} sx={{ mt: 0.25 }}>
       {text}
     </Typography>
   );

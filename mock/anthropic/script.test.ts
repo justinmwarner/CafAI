@@ -203,6 +203,6 @@ describe('the scripted coach, end to end', () => {
     const proposed = await coach.send(answer(asked.pendingUiCalls[0]!.id, { selected: ['Bitter / harsh'], other: null }));
     expect(proposed.pendingUiCalls[0]?.input).toMatchObject({ variable: 'profile', lever: 'temp', value: 87 });
     const declined = await coach.send(answer(proposed.pendingUiCalls[0]!.id, { applied: false, reason: 'The user declined.' }));
-    expect(declined.finalText).toBe('OK, we keep v1 as it is. Tell me what you would like to try instead.');
+    expect(declined.finalText).toBe('OK, we keep v1 as it is. Tell me what you would like to try instead, or ask for this change again if you change your mind.');
   });
 });

@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import './testing/setup.ts';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CoachState, CoachUiMessage } from '../../app/types.ts';
 import type { LiveSample, ShotStateEvent } from '../../api/types.ts';
 import { createFakeServicesShowing } from '../testing/displayServices.ts';
 import { createFakeServices, createFakeUsage, IDLE_TELEMETRY, type FakeServices } from '../testing/fakeServices.ts';
+import { LoadedProfileContextForTests } from '../machine/LoadedProfileContext.tsx';
 import { TID } from '../testIds.ts';
 import { THINKING_SLOW_AFTER_S } from './ChatSurface.tsx';
 import { bagLabels, CoachScreen } from './CoachScreen.tsx';
@@ -195,6 +197,41 @@ describe('CoachScreen', () => {
 
   const placeholder = () => screen.getByTestId(TID.composerInput).getAttribute('placeholder');
 
+  it("shows the picker's bag in a label of its own, for an ellipsis, named once for a screen reader (D295)", () => {
+    const services = renderCoach({ ...coachStateFor('diff'), bags: [KIAMBU, SANTOS] });
+    const label = screen.getByTestId(TID.bagPickerLabel);
+    expect(label).toHaveTextContent(KIAMBU.name);
+    expect(label).toHaveStyle({ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' });
+    expect(label).toHaveAttribute('aria-hidden', 'true');
+    act(() => services.coach.setState({ activeBag: SANTOS }));
+    expect(label).toHaveTextContent(SANTOS.name);
+    act(() => services.coach.setState({ activeBag: null }));
+    expect(screen.getByTestId(TID.bagPickerLabel)).toHaveTextContent('Choose a bag…');
+  });
+
+  it('draws a ring on the bag picker for a keyboard, as every other control has, and none for a tap (D294)', async () => {
+    renderCoach(coachStateFor('diff'));
+    const picker = screen.getByTestId(TID.bagPicker);
+    // The outline itself is for a browser to show (e2e/coach-header.spec.ts).
+    const ring = () => picker.hasAttribute('data-keyboard');
+    const user = userEvent.setup();
+    expect(ring()).toBe(false);
+    await user.tab();
+    expect(picker).toHaveFocus();
+    expect(ring()).toBe(true);
+    await user.tab();
+    expect(ring()).toBe(false);
+
+    await user.click(picker);
+    expect(picker).toHaveFocus();
+    expect(ring()).toBe(false);
+    // A key pressed on it then shows where it goes.
+    await user.keyboard('{ArrowDown}');
+    expect(ring()).toBe(true);
+    await user.click(picker);
+    expect(ring()).toBe(false);
+  });
+
   it('invites the taste in the composer only while the open question is about the taste', () => {
     renderCoach(coachStateFor('options-multi'));
     expect(placeholder()).toBe('Tap an answer, or type your own');
@@ -236,6 +273,25 @@ describe('CoachScreen', () => {
   it('says when no profile is loaded yet', () => {
     renderCoach(coachStateFor('templates'));
     expect(screen.getByTestId(TID.activeVersion)).toHaveTextContent('No profile yet');
+    // Outside the shell nothing is known of the machine, so nothing more is said.
+    expect(screen.queryByTestId(TID.stillOnMachine)).not.toBeInTheDocument();
+  });
+
+  it("under No profile yet, says which profile the machine still holds, only while it is connected", () => {
+    const services = createFakeServices({ coach: coachStateFor('templates') });
+    const onMachine = { versionId: 'ver-4', bagId: SANTOS.id, title: 'Santos v4' };
+    renderWithServices(
+      <LoadedProfileContextForTests.Provider value={{ title: 'Santos v4', mark: null, stepNames: null, targetYieldG: null, onMachine }}>
+        <CoachScreen />
+      </LoadedProfileContextForTests.Provider>,
+      services,
+    );
+    const still = screen.getByTestId(TID.stillOnMachine);
+    expect(still).toHaveTextContent('Santos v4 is still on the machine');
+    expect(still).toHaveAttribute('title', 'Santos v4 is still on the machine');
+    act(() => services.telemetry.setState({ machineConnected: false }));
+    expect(screen.queryByTestId(TID.stillOnMachine)).not.toBeInTheDocument();
+    expect(screen.getByTestId(TID.activeVersion)).toHaveTextContent('No profile yet');
   });
 
   it('starts a new bag from the header', async () => {
@@ -244,47 +300,35 @@ describe('CoachScreen', () => {
     expect(methods(services)).toEqual(['newBag']);
   });
 
-  it('shows Undo in the header only when the change can be undone', async () => {
-    const services = renderCoach(coachStateFor('shot'));
-    expect(screen.queryByTestId(TID.undoButton)).toBeNull();
-    act(() => services.coach.setState({ canUndo: true }));
-    await userEvent.click(screen.getByTestId(TID.undoButton));
-    expect(methods(services)).toEqual(['undo']);
-  });
-
-  it('keeps Undo and New bag as labelled buttons in the header on a tablet', () => {
-    renderCoach({ ...coachStateFor('shot'), canUndo: true });
-    for (const [testId, label] of [
-      [TID.undoButton, 'Undo'],
-      [TID.newBag, 'New bag'],
-    ] as const) {
-      const button = screen.getByTestId(testId);
-      expect(button).toHaveClass('MuiButton-root');
-      expect(button).toHaveTextContent(label);
-    }
-  });
-
-  it('makes Undo and New bag 48 px icon buttons on a phone, named for screen readers, so the bag header keeps to one row', async () => {
-    setViewport(390, 844);
-    const services = renderCoach({ ...coachStateFor('shot'), canUndo: true });
+  it('has no Undo in the header: the coach brings an earlier version back (D300)', () => {
+    renderCoach(coachStateFor('applied'));
     const header = screen.getByRole('banner', { name: 'Bag' });
-    for (const [testId, label] of [
-      [TID.undoButton, 'Undo'],
-      [TID.newBag, 'New bag'],
-    ] as const) {
-      const button = screen.getByTestId(testId);
-      expect(button).toBe(within(header).getByRole('button', { name: label }));
-      expect(button).toHaveClass('MuiIconButton-root');
-      expect(button).not.toHaveClass('MuiButton-root');
-      // The icon alone: no visible label beside it.
-      expect(button).toHaveTextContent('');
-      expect(button.querySelector('svg')).not.toBeNull();
-    }
+    expect(within(header).queryByRole('button', { name: /undo/i })).toBeNull();
+    expect(within(header).getAllByRole('button').map((button) => button.getAttribute('data-testid'))).toEqual([TID.newBag]);
+  });
+
+  it('keeps New bag as a labelled button in the header on a tablet', () => {
+    renderCoach(coachStateFor('applied'));
+    const button = screen.getByTestId(TID.newBag);
+    expect(button).toHaveClass('MuiButton-root');
+    expect(button).toHaveTextContent('New bag');
+  });
+
+  it('makes New bag a 48 px icon button on a phone, named for screen readers, so the bag header keeps to one row', async () => {
+    setViewport(390, 844);
+    const services = renderCoach(coachStateFor('applied'));
+    const header = screen.getByRole('banner', { name: 'Bag' });
+    const button = screen.getByTestId(TID.newBag);
+    expect(button).toBe(within(header).getByRole('button', { name: 'New bag' }));
+    expect(button).toHaveClass('MuiIconButton-root');
+    expect(button).not.toHaveClass('MuiButton-root');
+    // The icon alone: no visible label beside it.
+    expect(button).toHaveTextContent('');
+    expect(button.querySelector('svg')).not.toBeNull();
     expect(header).toHaveStyle({ flexWrap: 'nowrap' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await userEvent.click(screen.getByRole('button', { name: 'New bag' }));
-    expect(methods(services)).toEqual(['undo', 'newBag']);
+    expect(methods(services)).toEqual(['newBag']);
 
     // Rotated or resized back to a tablet: the labelled buttons again.
     act(() => setViewport(1024, 768));
@@ -385,7 +429,6 @@ describe('CoachScreen', () => {
     renderCoach({ ...coachStateFor('applied'), busy: true });
     expect(screen.getByTestId(TID.newBag)).toBeDisabled();
     expect(screen.getByTestId(TID.bagPicker)).toBeDisabled();
-    for (const undo of [...screen.getAllByTestId(TID.undoButton), ...screen.queryAllByTestId(TID.diffUndo)]) expect(undo).toBeDisabled();
   });
 
   it("shows what the coach's reply waits on under Thinking…, as it changes, and passes Stop to the controller (D281, D282)", async () => {
@@ -402,6 +445,178 @@ describe('CoachScreen', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('the keyboard keeps its place in the chat (D298)', () => {
+    const at = '2026-10-03T09:00:00.000Z';
+    /** The x-chat message (article) holding an element. */
+    const messageOf = (element: HTMLElement) => element.closest<HTMLElement>('[role="article"]')!;
+    const pressEnterOn = async (element: HTMLElement) => {
+      element.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+
+    it('moves to the card whose pressed button became plain text, and only for a keyboard', async () => {
+      const services = renderCoach(coachStateFor('templates'));
+      const card = messageOf(screen.getByTestId(TID.templateCard('blooming-espresso')));
+      await pressEnterOn(screen.getByTestId(TID.templatePick('blooming-espresso')));
+      act(() => services.coach.setState(coachStateFor('machine-loading')));
+      await waitFor(() => expect(document.activeElement).toBe(messageOf(screen.getByTestId(TID.templateCard('blooming-espresso')))));
+      expect(card).toBeInTheDocument();
+    });
+
+    it('leaves the focus alone after a tap: no ring, no on-screen keyboard', async () => {
+      const services = renderCoach(coachStateFor('templates'));
+      await userEvent.click(screen.getByTestId(TID.templatePick('blooming-espresso')));
+      act(() => services.coach.setState(coachStateFor('machine-loading')));
+      await act(async () => {});
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('moves to the change card when its Confirm is held while the coach works, and Not now as well', async () => {
+      const services = renderCoach(coachStateFor('diff'));
+      const confirm = screen.getByTestId(TID.diffConfirm);
+      await pressEnterOn(confirm);
+      act(() => services.coach.setState({ busy: true }));
+      expect(confirm).toBeDisabled();
+      await waitFor(() => expect(document.activeElement).toBe(messageOf(screen.getByTestId(TID.diffCard))));
+    });
+
+    it('moves to the question once a taste chip is answered', async () => {
+      const services = renderCoach(coachStateFor('options'));
+      const chip = screen.getByTestId(TID.optionChip('Sour / sharp'));
+      const question = messageOf(chip);
+      await pressEnterOn(chip);
+      expect(methods(services)).toContain('answerOptions');
+      act(() => services.coach.setState({ busy: true, messages: coachStateFor('diff').messages }));
+      await waitFor(() => expect(document.activeElement).toBe(messageOf(screen.getAllByTestId(TID.optionChip('Sour / sharp'))[0]!)));
+      expect(question.isConnected || document.activeElement !== document.body).toBe(true);
+    });
+
+    it("opens the details card on its Name for a keyboard's Type the details", async () => {
+      const bean: CoachUiMessage = { id: 'm-bean', role: 'assistant', parts: [{ kind: 'beanPicker', options: BEAN_OPTIONS, choice: null }], createdAt: at };
+      const services = createFakeServices({ coach: { ...coachStateFor('intake'), messages: [bean] } });
+      services.coach.typeBagDetails = async () => undefined;
+      renderWithServices(<CoachScreen />, services);
+      await pressEnterOn(screen.getByTestId(TID.beanTypeDetails));
+      act(() => services.coach.setState({ messages: [{ ...bean, parts: [{ kind: 'beanPicker', options: BEAN_OPTIONS, choice: { kind: 'typed' } }] }] }));
+      await waitFor(() => expect(document.activeElement).toBe(messageOf(screen.getByTestId(TID.beanCard))));
+      act(() =>
+        services.coach.setState({
+          messages: [
+            { ...bean, parts: [{ kind: 'beanPicker', options: BEAN_OPTIONS, choice: { kind: 'typed' } }] },
+            { id: 'm-typed', role: 'assistant', parts: [{ kind: 'bagConfirm', details: { ...BAG_FROM_PHOTO, name: '' }, source: 'typed', confirmed: false }], createdAt: at },
+          ],
+        }),
+      );
+      await waitFor(() => expect(document.activeElement).toBe(within(screen.getByTestId(TID.bagConfirm)).getByRole('textbox', { name: 'Name' })));
+    });
+
+    it('never takes the focus from someone typing', async () => {
+      const services = renderCoach(coachStateFor('diff'));
+      await pressEnterOn(screen.getByTestId(TID.diffConfirm));
+      await userEvent.click(screen.getByTestId(TID.composerInput));
+      await userEvent.keyboard('and why?');
+      act(() => services.coach.setState({ busy: true }));
+      await act(async () => {});
+      expect(screen.getByTestId(TID.composerInput)).toHaveFocus();
+    });
+
+    it('lets a held Enter do nothing more where the focus went', async () => {
+      const services = renderCoach(coachStateFor('templates'));
+      const pick = screen.getByTestId(TID.templatePick('blooming-espresso'));
+      pick.focus();
+      // Down, and the click a button makes of it; not up yet.
+      fireEvent.keyDown(pick, { key: 'Enter' });
+      fireEvent.click(pick);
+      act(() => services.coach.setState(coachStateFor('machine-loading')));
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'article'));
+      const card = document.activeElement as HTMLElement;
+      // The key, still down, repeats on the card: x-chat would take it into the card's first control.
+      const repeat = fireEvent.keyDown(card, { key: 'Enter', repeat: true });
+      expect(repeat).toBe(false);
+      await waitFor(() => expect(document.activeElement).toBe(card));
+      fireEvent.keyUp(card, { key: 'Enter' });
+    });
+
+    it('gives the message box back after Send is pressed from the keyboard', async () => {
+      renderCoach(coachStateFor('diff'));
+      await userEvent.type(screen.getByTestId(TID.composerInput), 'why 2 g?');
+      await userEvent.tab();
+      expect(screen.getByTestId(TID.composerSend)).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(screen.getByTestId(TID.composerInput)).toHaveFocus());
+    });
+  });
+
+  describe('the message being written (D296)', () => {
+    const composer = () => screen.getByTestId(TID.composerInput);
+    const visitElsewhere = (services: FakeServices) => {
+      cleanup();
+      renderWithServices(<CoachScreen />, services);
+    };
+
+    it('is still there after a visit to another screen', async () => {
+      const services = renderCoach(coachStateFor('diff'));
+      await userEvent.type(composer(), 'and 18.5 g');
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('and 18.5 g');
+      // Still the barista's to change, and to empty.
+      await userEvent.type(composer(), ', please');
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('and 18.5 g, please');
+      await userEvent.clear(composer());
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('');
+    });
+
+    it('is there in StrictMode too', async () => {
+      const services = createFakeServices({ coach: coachStateFor('diff') });
+      const strict = <StrictMode><CoachScreen /></StrictMode>;
+      renderWithServices(strict, services);
+      await userEvent.type(composer(), 'and 18.5 g');
+      cleanup();
+      renderWithServices(strict, services);
+      expect(composer()).toHaveValue('and 18.5 g');
+    });
+
+    it('goes with Send', async () => {
+      const services = renderCoach(coachStateFor('diff'));
+      await userEvent.type(composer(), 'and 18.5 g{Enter}');
+      await waitFor(() => expect(methods(services)).toContain('sendText'));
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('');
+    });
+
+    it('stays with its own bag, on screen and through a visit elsewhere', async () => {
+      const services = renderCoach({ ...coachStateFor('diff'), bags: [KIAMBU, SANTOS] });
+      const open = (bag: typeof KIAMBU) =>
+        act(() => services.coach.setState({ activeBag: bag, messages: bag === SANTOS ? SANTOS_CHAT : coachStateFor('diff').messages }));
+      await userEvent.type(composer(), 'for Kiambu');
+      open(SANTOS);
+      expect(composer()).toHaveValue('');
+      await userEvent.type(composer(), 'for Santos');
+      open(KIAMBU);
+      expect(composer()).toHaveValue('for Kiambu');
+      // The bag changed while another screen was up.
+      cleanup();
+      services.coach.setState({ activeBag: SANTOS, messages: SANTOS_CHAT });
+      renderWithServices(<CoachScreen />, services);
+      expect(composer()).toHaveValue('for Santos');
+      // No bag for a moment, then one again.
+      open(KIAMBU);
+      act(() => services.coach.setState({ activeBag: null }));
+      open(KIAMBU);
+      expect(composer()).toHaveValue('for Kiambu');
+    });
+
+    it('keeps a tapped taste word as it keeps what is typed', async () => {
+      const services = renderCoach(coachStateFor('options'));
+      await userEvent.click(screen.getByTestId(TID.tastePrompt));
+      await userEvent.click(screen.getByTestId(TID.tasteWord('sharp')));
+      visitElsewhere(services);
+      expect(composer()).toHaveValue('sharp');
+    });
   });
 
   describe('the stats card', () => {

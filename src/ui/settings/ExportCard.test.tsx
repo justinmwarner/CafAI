@@ -88,6 +88,7 @@ describe('ExportCard (D244)', () => {
     const said = await screen.findByTestId(EXPORT_CARD_TID.settingsExportSaid);
     expect(said).toHaveTextContent('Export failed: The database is closed.');
     expect(said).toHaveAttribute('role', 'alert');
+    expect(screen.getByTestId(EXPORT_CARD_TID.settingsExport)).toHaveFocus();
     expect(screen.queryByRole('dialog')).toBeNull();
 
     await userEvent.click(screen.getByTestId(EXPORT_CARD_TID.settingsExport));
@@ -111,9 +112,14 @@ describe('ExportCard (D244)', () => {
 
     const button = screen.getByTestId(EXPORT_CARD_TID.settingsExport);
     await userEvent.click(button);
-    expect(button).toBeDisabled();
-    finish(data);
-    expect(await screen.findByRole('dialog', { name: 'Your CafAI data' })).toBeInTheDocument();
+    // Held, not disabled: a disabled button would lose the focus the dialog gives back.
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
+    finish(data);
+    const dialog = await screen.findByRole('dialog', { name: 'Your CafAI data' });
+    expect(button).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(button).toHaveFocus();
   });
 });

@@ -2,15 +2,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ThemeProvider } from '@mui/material/styles';
 import { PLUGIN } from '../../api/plugins.ts';
 import type { LiveSample, MachineFrame } from '../../api/types.ts';
 import type { CoachState } from '../../app/types.ts';
 import { makeBag } from '../../storage/testing/fixtures.ts';
 import { REVIVE_DELAY_MS } from '../machine/useScaleRevive.ts';
+import { contrastRatio } from '../color.ts';
+import { buildPalette, customTint, namedTint, TINTS } from '../palette.ts';
 import type { Route } from '../router.ts';
 import { TID } from '../testIds.ts';
 import { createFakeServices, IDLE_TELEMETRY, type FakeServices } from '../testing/fakeServices.ts';
 import { renderWithServices } from '../testing/renderWithServices.tsx';
+import { createCafaiTheme } from '../theme.ts';
 import { AppShell } from './AppShell.tsx';
 
 vi.mock('uplot', () => import('../testing/uplotMock.ts'));
@@ -134,6 +138,45 @@ describe('AppShell', () => {
     expect(follows(decaid, exit)).toBe(true);
     // Each button's icon over its label, not the phone's icons alone.
     expect(row).not.toHaveAttribute('data-icons');
+  });
+
+  it("puts the machine's state in words beside the row, and gives the places' labels way to it under 1140 px", () => {
+    setViewport(962, 602);
+    renderShell();
+    const bar = screen.getByRole('banner');
+    const state = within(bar).getByTestId(TID.barState);
+    expect(state).toHaveAttribute('data-placement', 'inline');
+    expect(within(state).getByTestId(TID.barStateWord)).toHaveTextContent('Ready');
+    expect(follows(state, within(bar).getByTestId(TID.machineRow))).toBe(true);
+    // The places' icons alone, each still named by its label.
+    const places = within(bar).getByRole('navigation', { name: 'Main' });
+    expect(within(places).getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(getComputedStyle(within(places).getByText('History')).position).toBe('absolute');
+    expect(within(bar).getByTestId(TID.exitToSkins)).toHaveTextContent('Exit');
+    cleanup();
+
+    setViewport(1180, 820);
+    renderShell();
+    expect(getComputedStyle(within(screen.getByRole('navigation', { name: 'Main' })).getByText('History')).position).not.toBe('absolute');
+    cleanup();
+
+    // An iPad upright: the row, the wordmark and Exit are icons too, the state keeps its place.
+    setViewport(820, 1180);
+    renderShell();
+    const narrow = screen.getByRole('banner');
+    expect(within(narrow).getByTestId(TID.machineRow)).toHaveAttribute('data-icons', 'true');
+    expect(within(narrow).getByTestId(TID.exitToSkins)).toHaveTextContent(/^$/);
+    expect(within(narrow).getByTestId(TID.exitToSkins)).toHaveAccessibleName('Exit to the skin switcher');
+    expect(within(narrow).queryByText('CafAI')).not.toBeInTheDocument();
+    expect(within(narrow).getByTestId(TID.barState)).toHaveAttribute('data-placement', 'inline');
+  });
+
+  it("names the machine's state for a screen reader, as one polite live region", () => {
+    setViewport(962, 602);
+    renderShell();
+    const live = screen.getAllByText((_, element) => element?.getAttribute('aria-live') === 'polite' && /Machine:/.test(element.textContent ?? ''));
+    expect(live).toHaveLength(1);
+    expect(live[0]).toHaveTextContent('Machine: Ready');
   });
 
   it('shows Decaid settings as an icon, named for screen readers', () => {
@@ -369,6 +412,14 @@ describe('AppShell on a tablet: the shot', () => {
     }
   });
 
+  it('in a keyboard session a run the app shows gives the machine row the focus, so Stop is the next Tab stop', () => {
+    const { services } = renderShell({ name: 'shot' });
+    fireEvent.keyDown(document.body, { key: 'Tab' });
+    act(() => services.telemetry.setState({ machine: sample(0).machine }));
+    expect(screen.getByTestId(TID.machineRow)).toHaveFocus();
+    fireEvent.pointerDown(document.body);
+  });
+
   it('keeps the tablet layout while a text field has focus (an on-screen keyboard shortens the window), and while the keyboard closes', () => {
     setViewport(962, 602);
     renderShell();
@@ -450,6 +501,11 @@ describe('AppShell on a phone', () => {
     const bar = screen.getByRole('banner');
     const row = within(bar).getByTestId(TID.machineRow);
     expect(row).toHaveAttribute('data-icons', 'true');
+    // No room beside the row upright: the machine's state is a line of its own, in the bar, under it.
+    const state = within(bar).getByTestId(TID.barState);
+    expect(state).toHaveAttribute('data-placement', 'line');
+    expect(follows(row, state)).toBe(true);
+    expect(within(state).getByTestId(TID.barStateWord)).toHaveTextContent('Ready');
     const exit = within(bar).getByTestId(TID.exitToSkins);
     const decaid = within(bar).getByTestId(TID.decaidSettings);
     expect(follows(row, decaid)).toBe(true);
@@ -500,6 +556,39 @@ describe('AppShell on a phone', () => {
       { name: 'coach' },
       { name: 'history' },
     ]);
+  });
+
+  it("rings the current tab's pill in the accent, a shape beside the colour, and keeps the ring's room on the others", () => {
+    const hex = (color: string) => `#${(color.match(/\d+/g) ?? []).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+    for (const mode of ['dark', 'light'] as const) {
+      const palette = buildPalette(mode, namedTint('crema'));
+      renderWithServices(
+        <ThemeProvider theme={createCafaiTheme(palette)}>
+          <AppShell route={{ name: 'coach' }} onNavigate={() => undefined}>
+            <p>routed screen</p>
+          </AppShell>
+        </ThemeProvider>,
+      );
+      const pill = (id: string) => getComputedStyle(screen.getByTestId(id).firstElementChild!);
+      expect(pill(TID.tabCoach).borderTopWidth, mode).toBe('2px');
+      const ring = pill(TID.tabCoach).borderTopColor;
+      expect(ring.startsWith('#') ? ring : hex(ring), mode).toBe(palette.accent);
+      for (const id of [TID.tabShot, TID.tabHistory, TID.tabSettings]) {
+        expect(pill(id).borderTopWidth, mode).toBe('2px');
+        expect(pill(id).borderTopColor, mode).toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/);
+      }
+      cleanup();
+    }
+  });
+
+  it('that ring reads 3:1 or better on the bar and on its own wash, in every tint and mode', () => {
+    for (const mode of ['dark', 'light'] as const) {
+      for (const tint of [...TINTS, ...Array.from({ length: 72 }, (_, i) => customTint(i * 5))]) {
+        const { accent, surface, accentSoft } = buildPalette(mode, tint);
+        expect(contrastRatio(accent, surface), `${mode}, hue ${tint.hue}`).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(accent, accentSoft), `${mode}, hue ${tint.hue}`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   it("marks the Settings tab current on the cleaning guide", () => {
@@ -596,7 +685,7 @@ describe('AppShell on a phone', () => {
     act(() => screen.getByLabelText('Draft').focus());
     act(() => setViewport(844, 390));
     expect(screen.queryByTestId(TID.navCoach)).not.toBeInTheDocument();
-    expect(screen.getByTestId(TID.machineRow)).toHaveAttribute('data-icons', 'true');
+    expect(screen.getByTestId(TID.machineRow)).not.toHaveAttribute('data-icons');
     act(() => screen.getByLabelText('Draft').blur());
     // On its side: the rail, before the content, at once.
     const rail = screen.getByRole('navigation', { name: 'Main' });
@@ -635,7 +724,9 @@ describe('AppShell on a phone', () => {
     expect(rail.compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(getComputedStyle(rail).flexDirection).toBe('column');
     const bar = screen.getByRole('banner');
-    expect(within(bar).getByTestId(TID.machineRow)).toHaveAttribute('data-icons', 'true');
+    // A phone on its side has the room: the row's words, and the machine's state beside it.
+    expect(within(bar).getByTestId(TID.machineRow)).not.toHaveAttribute('data-icons');
+    expect(within(bar).getByTestId(TID.barState)).toHaveAttribute('data-placement', 'inline');
     expect(within(bar).getByTestId(TID.exitToSkins)).toBeInTheDocument();
     expect(within(bar).getByTestId(TID.decaidSettings)).toBeInTheDocument();
   });

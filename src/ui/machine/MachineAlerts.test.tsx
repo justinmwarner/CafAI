@@ -13,6 +13,7 @@ import { StatsCard } from './StatsCard.tsx';
 
 const NOT_CONNECTED = "Not connected. Wake the DE1 and tap Connect DE1, or pair it in Decaid's settings.";
 const SCALE_AWAY = "The scale is not connected. Switch it on and tap Connect scale, or pair it in Decaid's settings.";
+const SCALE_HELD = 'The scale is not connected. Connect scale waits until the machine is done.';
 
 const DISCONNECTED: Partial<TelemetryState> = { machineConnected: false, scaleConnected: false, scale: null };
 
@@ -606,10 +607,96 @@ describe('MachineAlerts: the scale gone while the machine is here (6.2)', () => 
     expect(alert()).toHaveTextContent(SCALE_AWAY);
   });
 
+  const running = (state: string): Partial<TelemetryState> => ({
+    machine: { ...IDLE_TELEMETRY.machine!, state: { state, substate: 'pouring' } as NonNullable<TelemetryState['machine']>['state'] },
+  });
+
+  it("says why Connect scale is held while the machine runs something, on screen and as the button's description", async () => {
+    const services = await scaleGoes();
+    wait(3000);
+    expect(alert()).toHaveTextContent(SCALE_AWAY);
+    expect(screen.getByTestId(TID.connectScale)).not.toHaveAccessibleDescription();
+    act(() => services.telemetry.setState(running('espresso')));
+    expect(screen.getByTestId(TID.connectScale)).toBeDisabled();
+    expect(alert()).toHaveTextContent(SCALE_HELD);
+    expect(screen.getByTestId(TID.connectScale)).toHaveAccessibleDescription(SCALE_HELD);
+    act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
+    expect(alert()).toHaveTextContent(SCALE_AWAY);
+    expect(screen.getByTestId(TID.connectScale)).toBeEnabled();
+  });
+
+  describe('over a live view (a shot or a drink on screen while the machine runs it)', () => {
+    // jsdom lays nothing out: the strip is 48 px wherever it is measured.
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.querySelector(`[data-testid="${TID.machineAlerts}"]`) ? 48 : 0;
+      });
+    });
+    afterEach(() => void vi.restoreAllMocks());
+
+    async function renderLive(services: FakeServices) {
+      const view = renderWithServices(<MachineAlerts liveView />, services);
+      await act(async () => {});
+      /** The strip's place in the frame, and what it holds. */
+      return { ...view, slot: view.container.firstElementChild as HTMLElement, strip: view.container.firstElementChild!.firstElementChild! };
+    }
+
+    it('a scale lost mid-run waits for the run to end: the Weight readout says it meanwhile', async () => {
+      vi.useFakeTimers();
+      const services = createFakeServices({ telemetry: running('espresso') });
+      await renderLive(services);
+      act(() => services.telemetry.setState({ scaleConnected: false, scale: null }));
+      wait(60_000);
+      expect(screen.queryByTestId(TID.machineAlerts)).not.toBeInTheDocument();
+      act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
+      expect(alert()).toHaveTextContent(SCALE_AWAY);
+    });
+
+    it('any other problem shows at once, over the view instead of pushing it down, and is in the flow once the run ends', async () => {
+      const services = createFakeServices({ telemetry: running('espresso') });
+      const { slot, strip } = await renderLive(services);
+      expect(slot.style.height).toBe('0px');
+      act(() => services.telemetry.setState({ unreachable: true }));
+      expect(alert()).toHaveTextContent("Can't reach Decaid.");
+      expect(slot.style.height).toBe('0px');
+      expect(getComputedStyle(strip).position).toBe('absolute');
+      act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
+      expect(alert()).toHaveTextContent("Can't reach Decaid.");
+      expect(slot.style.height).toBe('');
+      expect(getComputedStyle(strip).position).not.toBe('absolute');
+    });
+
+    it('pushes the screen as ever while a run is on with no live view over it', async () => {
+      const services = createFakeServices({ telemetry: running('cleaning') });
+      const { container } = await renderAlerts(services);
+      act(() => services.telemetry.setState({ unreachable: true }));
+      expect((container.firstElementChild as HTMLElement).style.height).toBe('');
+      expect(getComputedStyle(container.firstElementChild!.firstElementChild!).position).not.toBe('absolute');
+    });
+
+    it('a strip there as the run starts stays, and so does its room when the problem ends mid-run', async () => {
+      const services = await scaleGoes();
+      cleanup();
+      const { slot } = await renderLive(services);
+      act(() => services.telemetry.setState({ scaleConnected: true }));
+      act(() => services.telemetry.setState({ scaleConnected: false }));
+      wait(3000);
+      expect(alert()).toHaveTextContent(SCALE_AWAY);
+      expect(slot.style.height).toBe('');
+      act(() => services.telemetry.setState(running('espresso')));
+      expect(alert()).toHaveTextContent(SCALE_HELD);
+      expect(slot.style.height).toBe('48px');
+      act(() => services.telemetry.setState({ scaleConnected: true }));
+      expect(screen.queryByTestId(TID.machineAlerts)).not.toBeInTheDocument();
+      expect(slot.style.height).toBe('48px');
+      act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
+      expect(slot.style.height).toBe('');
+    });
+  });
+
   it('holds Connect scale while the machine runs something: a scan could upset it', async () => {
     const services = await scaleGoes({ machine: { ...IDLE_TELEMETRY.machine!, state: { state: 'espresso', substate: 'pouring' } } });
     wait(3000);
-    expect(alert()).toHaveTextContent(SCALE_AWAY);
     expect(screen.getByTestId(TID.connectScale)).toBeDisabled();
     act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
     expect(screen.getByTestId(TID.connectScale)).toBeEnabled();

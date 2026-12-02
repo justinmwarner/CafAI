@@ -184,7 +184,10 @@ export interface ShotRating {
   score: number;
 }
 
-/** `expired`: the conversation moved on (the user typed instead of tapping). */
+/**
+ * `expired`: the conversation moved on (the user typed instead of tapping).
+ * `undone`: only in chats stored before CafAI dropped Undo (D300).
+ */
 export type DiffStatus = 'pending' | 'applying' | 'applied' | 'declined' | 'failed' | 'undone' | 'expired';
 
 /**
@@ -197,8 +200,9 @@ export type GrinderOfferStatus = 'pending' | 'adding' | 'added' | 'existing' | '
 
 /**
  * Why the engine set a card aside unanswered: the barista typed in the chat,
- * tapped Undo, or a new shot came in; `other` for anything else (another card
- * of the same turn was answered, say).
+ * or a new shot came in; `other` for anything else (another card of the same
+ * turn was answered, say). `undo`, for a tap on Undo, is only in chats stored
+ * before CafAI dropped it (D300).
  */
 export type SetAsideReason = 'typed' | 'undo' | 'shot' | 'other';
 
@@ -426,8 +430,6 @@ export interface CoachState {
   hasApiKey: boolean;
   /** Last error, as a sentence the user can act on. */
   error: string | null;
-  /** True when the last profile change can be undone. */
-  canUndo: boolean;
   /**
    * How far the active version's load got this session (D55); null when
    * CafAI has not loaded it since it started (or there is no active
@@ -478,8 +480,6 @@ export interface CoachController {
   answerOptions(requestId: string, selected: string[], otherText: string | null): Promise<void>;
   confirmChange(requestId: string): Promise<void>;
   declineChange(requestId: string): Promise<void>;
-  /** Revert the machine to the previous version of the active bag. */
-  undo(): Promise<void>;
   /**
    * Answer the shot card's "Compared with ...?" (D126); a new answer
    * replaces the old. The verdict and what it was compared with stay on the

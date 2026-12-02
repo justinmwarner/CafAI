@@ -34,8 +34,15 @@ export const TID = {
   tapGuard: 'tap-guard',
   tabShot: 'tab-shot',
   machineRow: 'machine-row',
+  /** The machine's state in words in the top bar (BarState.tsx): the block, its state word, and its countdown. */
+  barState: 'bar-state',
+  barStateWord: 'bar-state-word',
+  barReadyIn: 'bar-ready-in',
   statsCard: 'stats-card',
   statsPrompt: 'stats-prompt',
+  /** Back to the latest message, in the prompt row while the thread is scrolled up (D297), and the place kept for it. */
+  latestCue: 'latest-cue',
+  latestCueSlot: 'latest-cue-slot',
   machineAlerts: 'machine-alerts',
 
   // Machine panel (baseline skin)
@@ -50,6 +57,7 @@ export const TID = {
   flushButton: 'flush-button',
   hotWaterButton: 'hot-water-button',
   stopButton: 'stop-button',
+  /** Sleep, or Wake while the machine sleeps, at the end of the top bar's machine row. */
   sleepWakeButton: 'sleep-wake-button',
   tareButton: 'tare-button',
   liveGraph: 'live-graph',
@@ -57,11 +65,19 @@ export const TID = {
   /** The shot drawn faintly under another (D180): its bands on a shot card, and its key on the card and over the Shot view's plot. */
   shotGuide: 'shot-guide',
   shotGuideKey: 'shot-guide-key',
+  /** The Shot view's heading: the profile on the machine ("Kiambu AA v2"). */
+  shotRecipe: 'shot-recipe',
+  /** The Shot view's brew temperature readout's value. */
+  shotTemperature: 'shot-temperature',
 
   // Coach / chat
   newBag: 'new-bag',
   bagPicker: 'bag-picker',
+  /** The bag's name as the picker shows it, drawn under the native select. */
+  bagPickerLabel: 'bag-picker-label',
   activeVersion: 'active-version',
+  /** Under "No profile yet": the profile still on the machine. */
+  stillOnMachine: 'still-on-machine',
   chat: 'chat',
   composerInput: 'composer-input',
   composerSend: 'composer-send',
@@ -75,9 +91,6 @@ export const TID = {
   diffCard: 'diff-card',
   diffConfirm: 'diff-confirm',
   diffCancel: 'diff-cancel',
-  undoButton: 'undo-button',
-  /** Undo on the latest applied diff card (the header has undoButton). */
-  diffUndo: 'diff-undo',
   /** The Why / What it changes block under a change card's decision. */
   diffReason: 'diff-reason',
   shotCard: 'shot-card',

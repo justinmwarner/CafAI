@@ -53,6 +53,28 @@ export function versionStatusLabel(status: VersionStatus): string {
   return STATUS_LABELS[status];
 }
 
+/** A version's chip in History: its words, colour and fill. */
+export interface VersionChip {
+  label: string;
+  color: 'success' | 'default' | 'warning';
+  variant: 'filled' | 'outlined';
+}
+
+/**
+ * The chip on a version in History. "Active", green and filled, is the one
+ * version on the machine, so two bags never both read "Active". Every other
+ * bag's version in use (each bag keeps one) is "Current", quiet, as a
+ * superseded one is: it is what that bag loads when it is opened again.
+ */
+export function versionChip(status: VersionStatus, onMachine: boolean): VersionChip {
+  if (status === 'active') {
+    return onMachine
+      ? { label: STATUS_LABELS.active, color: 'success', variant: 'filled' }
+      : { label: 'Current', color: 'default', variant: 'outlined' };
+  }
+  return { label: STATUS_LABELS[status], color: status === 'undone' ? 'warning' : 'default', variant: 'outlined' };
+}
+
 const OUTCOME_LABELS: Record<IterationOutcome, string> = {
   pending: 'No decision yet',
   applied: 'Change applied',

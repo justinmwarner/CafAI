@@ -94,13 +94,11 @@ describe('ChatSurface: a fun fact in the chat (D202)', () => {
         messages={messages}
         busy={false}
         placeholder="Tap an answer, or say how it tasted"
-        canUndo={false}
         onSend={vi.fn()}
         onPickTemplate={vi.fn()}
         onAnswerOptions={vi.fn()}
         onConfirm={vi.fn()}
         onDecline={vi.fn()}
-        onUndo={vi.fn()}
         onRateShot={vi.fn()}
       />,
     );

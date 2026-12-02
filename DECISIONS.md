@@ -5491,3 +5491,447 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   on purpose, and every release waits until the pin covers it. A runtime
   exception for a later Decaid's value would have set a precedent for
   passing that check without moving the pin.
+
+### QA fixes in Settings and History (2026-12-01)
+
+- **D287. A typed budget that could mean two amounts changes nothing.**
+  The monthly budget (D240) took every comma out of what was typed, so the
+  "7,5" of a keyboard that offers only a comma became $75, and a "$" or a
+  comma alone became no budget at all. `readDollars()`
+  (`src/ui/settings/readNumber.ts`) now reads one or two figures after a
+  point or a single comma as cents, and exactly three after each comma or
+  space as thousands. "1.000" is one in some places and a thousand in
+  others, so it is not read, though it used to be $1; nor is anything else
+  that fits neither shape, a sign or an exponent included. The field goes
+  back to the budget, marked as an error, and the line under the controls
+  says why until something is typed or changed. That line rather than one
+  under the field, because it keeps its height (D234): a line appearing as
+  the field is left would move the switch the same click was on its way to.
+  Only an empty field means no budget. Rounding to whole dollars and the
+  range stay, so "7,5" is $8. Why: the cap is what warns, and pauses, so a
+  guess must never raise or lift it.
+- **D288. A drink's stepper reads a decimal comma, sends on Enter, and
+  says when it could not read what was typed.** The steppers of
+  `DrinkFields.tsx` (Settings > Drinks, the drinks' views, and the two
+  beside them that are CafAI's and Decaid's times) put an unreadable value
+  back without a word, "1,2" among them, and sent only when the field was
+  left. A comma is now a decimal point in the fields that take decimals (the
+  three flows), as in the grinder's step and the TDS. In a whole-number
+  field it could be thousands, so it is not read. Enter sends at once, and
+  leaving the field after it sends nothing more. What cannot be read sends
+  nothing, on Enter, on leaving or on Up and Down (which stepped from the
+  old value before), and the note under the field says so with a value to
+  type like, until something is typed or stepped, or a save fails. A
+  cleared field goes back quietly: nothing was typed. It is also no longer
+  sent: clearing a field whose value was outside CafAI's range clamped that
+  value and sent it. An exponent ("1e1") is no longer read. Why: these
+  values go to the machine, so one nobody meant must never be sent, and one
+  that was not sent must not look as if it was.
+- **D289. Export is held, not disabled, while the data is gathered.**
+  Both Export buttons disabled themselves first, and a disabled button loses
+  the focus, so the dialog that opened after it (D244) gave the focus back
+  to the page's body. The button is now `aria-disabled` and ignores a second
+  press, as the chat's option chips do, so the focus never leaves it: the
+  dialog gives it back on Escape, Done and a tap beside it, and a failed
+  export leaves it there. Export also focuses the button itself as it
+  starts, as a tap in WebKit does not. Why not remember the button and focus
+  it on closing: the focus would still drop for the time the data takes, and
+  a failed export would need its own way back.
+
+### QA fixes on the machine and in the shell (2026-12-01)
+
+- **D290. The phone's current tab is a ringed pill.** The wash behind its
+  icon is about 1.3:1 on the bar, and its label differs from the others in
+  hue only. A 2 px ring in the accent goes round the pill: DESIGN.md's
+  emphasis is a full border, never a stripe, and the accent already has at
+  least 4.5:1 on the bar and on the wash in every tint. A heavier label alone
+  was turned down, as a weight is hard to compare between different words;
+  a stronger wash would have taken the label's and the icon's contrast with
+  it. Every pill keeps the ring's width, so nothing moves from tab to tab.
+  The wash stays the only fill elsewhere (the tablet's places, the Settings
+  list), which this does not touch.
+
+- **D291. A live view holds still while its run is on.** The machine
+  alert was always in the flow, so a scale lost mid-shot moved the timer,
+  the readouts and the graph down 49 px, three seconds after Weight had gone
+  blank without a word. Now, with a shot's or a drink's view on screen and
+  the machine running something:
+  - The alert's place keeps the height it had as the run began. A problem
+    that shows meanwhile (a failed Stop, Decaid out of reach) is seen at once,
+    over the view's heading row: that row has no controls during a run (a
+    drink's Go back comes after it), and Stop is in the top bar. One that ends
+    leaves its room until the run does, as a view that jumps up has moved too.
+  - A scale lost mid-run is not shown there at all until the run ends. The
+    Weight readout says it, at once ("Scale lost"; hot water's readouts
+    already said "No scale"), its Connect is held during a run anyway, and the
+    strip would lie over the timer for the rest of the shot.
+  - Turned down: room for the strip kept in every shot (it costs the plot 49 px
+    on a 390 px tall phone for something rare), and a strip at the bottom
+    (Next step is there).
+  - "Lost" or "none" is read from the shot itself: lost when a frame of it had
+    a weight. A scale connected but silent stays blank, as nothing is known.
+  - The held Connect scale says why in the strip's own words, which take the
+    place of the ones telling you to tap it, so the strip grows no line.
+  - A machine that disconnects mid-shot still has its alert in the flow: the
+    run is no longer known to be on.
+
+- **D292. A command keeps the keyboard's focus, and a start never gets it
+  by itself.** The pressed button went natively `disabled` while its command
+  was in flight, and a browser then drops the focus to the page. It is now
+  held with `aria-disabled` (`CommandButton.tsx`; the machine row, Tare, Sleep
+  and Wake), so the focus never leaves: no focus is moved for it, and a tap
+  sees no difference. MUI's `loading` would disable the button, so the spinner
+  is drawn by it. The others are still disabled.
+  - Stop takes the start's own node, focused. So one press of a key is one
+    command: the auto-repeat of Enter (a click each, in a browser) is refused,
+    and so is a Space that went down on one action and up on another. A failed
+    start keeps the focus too, and the same rule keeps a held Enter from
+    trying again.
+  - When a run ends Stop turns back into a start, held for a second. There
+    the focus goes to the row (`tabIndex` -1, the group "Machine"), not to the
+    start: after the hold a stray Enter would pull a shot. The same when Wake
+    turns into the starts, and when a run begun elsewhere holds the start the
+    focus is on.
+  - Only in a keyboard session (`src/ui/a11y/keyboardModality.ts`): the last
+    thing pressed was a key, outside a text field or Tab. A key in a field
+    says nothing, as an on-screen keyboard sends keys too.
+  - A Tab within the second the starts are held passes them by, to Decaid
+    settings, as disabled buttons are no Tab stops; Shift+Tab comes back.
+
+- **D293. A run the app shows gives the machine row the focus, not Stop.**
+  A shot started at the machine switched the screen and left the keyboard in
+  the main pane, hidden or gone, so Tab met Next step first and Stop third. In
+  a keyboard session, with the focus on nothing usable, the row now takes it
+  as the run's view comes up, so the next Tab is Stop (the only enabled button
+  in it). Focusing Stop itself would save that Tab, and was turned down: the
+  barista did not put the focus there, and a Space meant for the chat a moment
+  before would end a shot that cannot be taken up again. So no guard on Stop
+  is needed, and Stop works at once when reached. A run the new bag screen
+  keeps off the screen, and one that starts while a field is typed in, move no
+  focus. An Escape key for Stop is left open.
+
+### QA fixes in the coach's chat (2026-12-01)
+
+From an exploratory QA run on 0.1.7.
+
+- **D294. The bag picker draws its own keyboard ring.** The header's
+  picker is a native select without MUI's underline, which is the standard
+  field's focus cue; the theme's ring reaches MUI's buttons only. The ring
+  sits on the select itself, the buttons' 2 px in the accent, inside the box
+  so the header cannot cut it. Not by `:focus-visible`: Chromium and WebKit
+  match it on a select after a tap too, and a touch never sees a ring. So
+  `src/ui/a11y/keyboardModality.ts`, shared with D292, says whether the
+  last thing the barista did was a key or a tap (typing into a field counts
+  as neither). Not in the
+  theme: the bag form's selects are outlined and show focus with their
+  border.
+
+- **D295. The bag picker's name is a label under a native select.** A
+  closed native select cuts its text mid-letter, and neither Chromium nor
+  WebKit heeds `text-overflow` on it. A button with a menu would have shown
+  an ellipsis and lost the tablet's own list. So the select stays, the whole
+  of it the touch target, with its words not drawn over a label that has the
+  ellipsis (hidden from a screen reader, which reads the select). The label
+  sets the picker's width: its own name's, at most 320 px as before, where a
+  select is as wide as the longest name in its list. In a tight header the
+  version's profile name goes first, down to the number; then the bag's name.
+
+- **D296. An unsent message is kept outside the chat, one draft a bag.**
+  History, Settings and Care unmount the coach, and the draft lived in
+  x-chat's composer. Keeping the coach mounted under them would keep its
+  whole chat alive, live card included, for the sake of one string. So
+  `composerDrafts.ts` holds the drafts in memory, per services instance as
+  the stats card's place is (D91): a reload starts afresh, and nothing of it
+  is stored, mirrored or sent.
+  - It is the bag's: another bag's chat opens on its own draft, a new bag's
+    on none. Before, the words stayed in the composer across the switch and
+    could be sent about the wrong coffee.
+  - It is whatever the composer holds. A taste word tapped into it (D127) or
+    an input method's text is kept as typing is; Send empties the composer,
+    so the draft goes with it.
+  - Undo changes the bag's profile, not its words, and leaves the draft. The
+    app has no way to delete a bag; one that left the list (a restored
+    backup) leaves a draft nothing shows, until the reload.
+
+- **D297. The way back to the latest message is in the prompt row.**
+  x-chat's round arrow floated over the bottom of the thread, centred. On a
+  phone on its side the thread is about 155 px tall, so it sat on a change
+  card's last line above Confirm, on a button or on the Machine card's
+  readings, and on an upright phone over a form field. Parked at the side,
+  it still covered a full-width thread on a phone. Hidden on short screens,
+  it took its count with it.
+  - It moved to the row of prompts above the composer (Stats, Taste words,
+    Need help?), at its end, where a thumb reaches it: "Latest", or "2 new"
+    when messages arrived below the view. It is x-chat's own (its slot, its
+    "at the bottom" and its count), drawn into the row.
+  - Its place there is kept whether it shows or not, so neither the thread
+    nor the prompts move as it comes and goes.
+  - Narrower than 480 px (a phone held upright) the row has no room to
+    spare. There it is the arrow and the count alone, 48 px, and Need help?
+    reads Help (still named "Need help?"), so the row keeps to one line.
+
+- **D298. A control pressed from the keyboard that goes or is held hands
+  the focus on.** Use this, a taste chip, the change card's Confirm and Not
+  now, the details card's Confirm, Type the details, Stop on a slow reply,
+  Retry: each turns into text or is held while the coach works, and the
+  browser dropped the focus to the page. One watcher on the coach's screen
+  (`src/ui/chat/keyboardPlace.ts`) covers them all, and any card added
+  later, rather than a hook in each card.
+  - The focus goes to the message the control was in: x-chat's own stop in
+    the thread, with its ring, so the next Tab goes on into what came of
+    it. When that message went too (the thinking row, a bag switched), to
+    the newest one. From Send, back to the message box. From Type the
+    details, on to the Name of the card it opens.
+  - Not to the message box after every card: a focused text field counts
+    as typing, which hides a phone's tabs and keeps a shot started on the
+    machine from taking the screen (useShotFocus.ts).
+  - Only while the barista works from a keyboard (D294's
+    `a11y/keyboardModality.ts`): after a tap nothing moves, so no phone keyboard
+    and no ring. Never while anything else has the focus, so never from
+    someone typing.
+  - A key still held as the focus moves does nothing more where it landed.
+    Enter on a message takes x-chat into its first control, and a repeat
+    would press that.
+  - Not here: Stop in the machine row returns to the coach with the focus on
+    the page, and the API key field in Settings; both are outside the chat.
+
+### The mock build asks for the DEBUG flag after its worker starts (2026-12-01)
+
+- **D299. The mock build asks Decaid's store for the DEBUG flag once its
+  worker is up.** `startDebug()` (D283) runs before anything else on the
+  page, so in the mock build it asked `127.0.0.1:8080` for
+  `cafai-debug/flags` before the mock worker was there to answer. The
+  request was refused, and the Chromium 91 smoke, which fails on any failed
+  request, failed on every PR since. `startDebug()` now takes `askAfter`, a
+  promise it waits on, however it settles, before it asks; `main.tsx` passes
+  one that settles when the mocks have started, and nothing in the real
+  build. Why: the smoke stays strict about failed requests, and the flag
+  kept on the device still turns the tools on from the page's first line.
+
+### Going back is the coach's, not Undo's (2026-12-02)
+
+- **D300. Undo is gone, from the bag header and the change card.** Undo
+  was one-way: the version it left could not be had again (History had no
+  action on it, the bag picker loads only the active version), and on a
+  phone it was a bare icon 10 px from New bag. The maintainer chose to drop it
+  rather than add a Redo: going back to an earlier version is the coach's
+  job, "as that's the goal of all this", through the change card the
+  barista already confirms everything else with (D301). The change
+  card's Undo went too: it was the same one-tap revert. With them went the
+  engine's `undo()` and `canUndo`, the `[event:undo]` turn it sent, and
+  `latestAppliedDiffId`.
+  - Stored data still reads: versions and iterations marked `undone`, change
+    cards marked `undone` and cards set aside "when you tapped Undo" keep
+    their words and chips, and the prompt still explains `[event:undo]` for
+    a conversation that holds one. The mock coach still answers one.
+  - Usage sharing counts `version_restored` where it counted
+    `change_undone` (D213's list keeps its length).
+  - The demo's story lost its Undo step: v3 is applied and stays, and v4
+    (2.0 ml/s) comes from it, so the demo has no undone card any more.
+
+- **D301. The coach brings an earlier version back as a new version, on
+  a change card.** `propose_adjustment` takes a fifth variable, `version`,
+  with `value` the number of a version of this bag (lever and grind null),
+  rather than a new tool: the card, Confirm and Not now, setting a card
+  aside, the iteration record and the tool result all work as they do for a
+  lever change, and the strict tools gain no nullable field (D278's union
+  limit). Confirm saves that version's profile as the next version (v5
+  with v2's recipe, its own title, the template it ran, its yield sent to
+  Decaid's workflow as a yield lever's change would be) and loads it; its
+  change is `{variable:"version", from:<the version left>, to:<the version
+  brought back>}`.
+  - Why a new version and not the old one made active again: History stays
+    a timeline that only grows, a shot is credited to the version it ran
+    on, and the version brought back can be left again, forward or further
+    back, the same way. Re-activating an old version would have put "Active"
+    back in the middle of the list and needed a status for the versions
+    after it.
+  - The card's lines: "The recipe of Kiambu AA v2", then every lever that
+    moves, as a lever change reads, or every difference in the profile when
+    the two versions run different templates. More than one lever may move:
+    the one exception to one variable per change, which the prompt states.
+  - The validator refuses the version on the machine, a number the bag does
+    not have (listing the ones it has) and a version with the same recipe
+    as the one on the machine.
+  - The prompt says the coach can do this, uses get_bag_history to find the
+    version ("the recipe from yesterday"), offers it when the barista wants
+    to go back or is unsure a change helped, and says that the grind and
+    the dose are not part of a version.
+  - The mock coach proposes it for "back to v1", "restore version 2" or "v1
+    again" (its rule 3d), and says so plainly when CafAI refuses one.
+
+- **D302. A declined change is proposed again when the barista asks for
+  it.** Not now stays final for that card, which keeps no button: asking
+  the coach is the way back, as the maintainer intended. The prompt says a
+  declined change is not closed and to propose it again on request
+  (nothing loads before Confirm, so that is always safe), and that a change
+  that made a shot worse is not repeated unless the user asks for it. The
+  declined card now ends "Changed your mind? Ask the coach for it." The
+  mock coach proposes the declined change again, as it was, for "after
+  all", "go ahead", "changed my mind" or "apply it" (its rule 3e), and its
+  reply to Not now mentions asking again.
+
+### Which bag and version is on the machine, and the brew temperature on the Shot screen (2026-12-02)
+
+- **D303. The Shot screen names the profile on the machine, and its
+  previous shot the version it ran on.** The coach's header and the stats
+  card said which version was on the machine; the screen the barista
+  watches while a shot runs said only "Live shot" or "Last shot". Now its
+  heading is "Live shot · Kiambu AA v4" (and "Shot graph · …", "Last
+  shot · …"): the title of the profile in Decaid's workflow, from the
+  shell's one read (the same as the stats card's Profile line), so a
+  profile another app loaded is named as it is, whole. It is in every
+  phase, so the heading row is the same before, during and after a run
+  (D291). The caption and the profile take at most 60% of the row
+  (`fit-content(60%)`), leaving the running step its room beside them; the
+  name gives way with an ellipsis, never its version (`TitleWithVersion.tsx`,
+  shared with the coach's header). The key for the shot under it reads
+  "Previous shot · v3 · 28.1 s · 36.2 g": the version that shot ran on, from
+  its summary's profile title, or another profile's whole title; nothing
+  for a shot that recorded none. Why: "which version am I on?" is asked at
+  the machine, and the answer was a screen away.
+- **D304. A new bag before its first version says which profile is still
+  on the machine.** "No profile yet" was about the new bag, and nothing said
+  that the last bag's recipe was untouched. Under it, in caption, "Kiambu AA
+  v4 is still on the machine", while the machine is connected (D42: never
+  "on the machine" while it is away), and only inside the shell, which has
+  the workflow read. The header keeps its 64 px: the two lines fit it. On an
+  upright phone the words after the name give way first ("Kiambu AA v4 is
+  still on the m…"), then the name, never its version; the whole sentence is
+  its tooltip and what a screen reader hears.
+- **D305. In History, Active is the one version on the machine.** Each
+  bag keeps a version in use, and each read "Active" in green, so two bags
+  were Active at once while the machine held one recipe. Now the green,
+  filled Active chip and the card's success border go only on the version
+  the machine holds; any other bag's version in use reads "Current",
+  outlined in the default colour, as Superseded is. The version on the
+  machine is the workflow's CafAI tag, matched by version id and title
+  (D41), while the machine is connected (D42), and for the open bag only
+  once its mark is "This bag" (D55): never while it loads or after a load
+  that failed (`machineVersion`, `isOnMachine`). A superseded or undone
+  version the machine still holds keeps its own word. Outside the shell
+  nothing is known of the machine, so nothing is Active. The alternative,
+  a separate "On the machine" marker beside an unchanged Active, kept two
+  greens that read alike.
+- **D306. The Shot screen shows the brew temperature, as a readout, not
+  a line.** A fifth readout, **Temperature**: Decaid's `mixTemperature`, the
+  water as it enters the coffee, with " target 93" at half size after it
+  (`targetMixTemperature`; none when the machine sends 0), in the unit the
+  barista chose (D171-D174), said as "92.8 degrees Celsius, target 93". The
+  value has one decimal, as the stats card's Group has; the target is whole
+  degrees, as the weight's "of 36" is whole grams, so "201.8 °F target 199"
+  fits a phone on its side. Its column is 1.3 times the others' when the
+  five are in a row; on an upright phone it takes a third row alone. The
+  preheat (`preparingForShot`, where the target means nothing) is never
+  recorded, so it is blank until the pour; after the pour it keeps the
+  pour's last frame, not the stopping frames as the group cools, so Last
+  shot says what the shot was brewed at. Not on the plot: its axes are bar
+  and ml/s on the left and grams on the right, a third axis in degrees
+  would take a phone's plot width for a line that barely moves, and
+  Decent's divide-by-ten trick does not work in °F. So it has no swatch,
+  as a drink's readouts without a line have none. The chat's shot cards
+  and History are as they were: a shot's summary keeps the group
+  temperature, for the coach, and this readout comes from the app's
+  recording of the shot, so Last shot has it until the page reloads.
+
+### Sleep, words and the machine's state in the top bar (2026-12-02)
+
+- **D307. Sleep moves to the top bar; the Machine card keeps Tare.**
+  Sleep was on the stats card alone, a message in the chat, and on a phone
+  on its side the card's foot (Profile, Tare, Sleep) sat under the visible
+  chat: the one way to put the machine to sleep took a scroll, or 14 key
+  presses, while Wake had a standing place in the top bar. Now the machine
+  row ends with one Sleep/Wake button, Sleep (a moon) while the machine is
+  awake and Wake (a sun), the same node, while it sleeps:
+  - Its own place at the row's end, 8 px further from Hot water than the
+    starts are from each other (6 px with icons alone), so a finger
+    reaching for Hot water never finds it. Asleep the row is still Wake
+    alone, and Wake is now in Sleep's place, beside "Sleeping"
+    (D309), so the finger that put it to sleep finds Wake there. A
+    group-head machine's row is Sleep alone between runs, Stop beside it
+    during one.
+  - The card's guards, from the same model (`commands.ts`'s
+    `sleepWake`): held while anything runs, during a firmware upgrade,
+    calibration or self test, without a machine, while Decaid can't be
+    reached and while another command is in flight; held softly
+    (`aria-disabled`) with its spinner while its own is (D292).
+  - New guards the card did not need, now that it sits beside the starts
+    and Stop: held for `STARTS_HOLD_MS` (1 s) after a run ends, as the
+    starts are, and for 1 s after Sleep turns into Wake or back, so the
+    second tap of a double tap does not undo the first. Not when the
+    machine is found asleep as the app starts: its first state is no turn.
+  - From a keyboard (D292, D293): the focus stays on Sleep while it is
+    sent; when it turns into a held Wake the row has the focus, as when Stop
+    or Wake turn into held starts, so a held Enter wakes nothing, and Tab
+    reaches Wake once the second is over. The row takes it as the button
+    turns, not when the button is disabled: whether it is still held for its
+    own request then, or for the second after the turn, depends on how fast
+    Decaid answers, and the focus must not (a Wake whose answer came after
+    the second would have kept it, and the e2e that checks this was flaky). Stop stays the next Tab stop
+    when a run's view comes up: Sleep is held during a run.
+  - Turned down: Sleep beside Wake as two buttons (Wake was already
+    one), a renamed "Stats" chip or a card that scrolls to its foot (Sleep
+    would still be a message away), and Sleep at the card's head (it would
+    still go when the chat moves on). Decaid's own Sleep when idle
+    (Settings > Machine) is unchanged.
+
+- **D308. The top bar shows words wherever they fit, and each icon its
+  name on hover and focus.** A phone on its side had the icon-only row with
+  about 600 px of the bar empty; a tablet had words. What shows in words is
+  now a pure function of the bar's width (`topBarFit` in `layout.ts`),
+  giving way least needed first, so "Pulling a shot" (D309) stays whole
+  beside the row inside Decaid mid-shot at every width from 360 px:
+  - The machine row's words from 960 px on a tablet and from 600 px on a
+    phone on its side (844x390 included); an upright phone's row needs
+    440 px, which no common phone is, so it keeps its 44 px icons.
+  - The places (Coach, Shot, History, Settings) keep their labels from
+    1140 px, before at 960 px: Decent's 962 px tablet gives them up for the
+    state's room and keeps the row's words, the bar fitting with about 10 px
+    to spare inside Decaid mid-shot. The places are navigation, read up
+    close; the state and the starts are read from a step back. The bar's
+    roomier gaps and the places' wider sides move from 1200 px to 1280 px,
+    so the labels fit from 1140 px.
+  - Under 960 px (an iPad upright) the row, the wordmark's word and Exit's
+    words give way too, Exit becoming the phone's named icon. On a phone the
+    wordmark's word, and under 360 px its cup, give way before the state.
+  - An icon alone keeps its `aria-label` and shows its name in MUI's
+    tooltip on hover and keyboard focus: the row's buttons, the places, Exit
+    and Decaid settings. Never on a touch (a long press is still a press),
+    and the tooltip takes no taps, so it covers nothing. A control with its
+    words has none, and its words are its name. The tooltip is there in
+    every layout with an empty title, so a change of layout remounts no
+    button and a command in flight keeps its spinner.
+  - Turned down: a breakpoint for the phone alone (`icons={phone && width
+    < 700}`), which would not have made the room on the 962 px tablet, and
+    measuring the bar's contents, which Chromium 91 can only do in script
+    and which would flicker; the widths are measured once, by a sweep, and
+    checked by the e2e.
+  - Left open: a 320 px phone is about 30 px short of room for the row and
+    the ways out, as it already was before Sleep joined the row.
+
+- **D309. The machine's state is in words in the top bar, on every
+  screen.** "Sleeping", "Heating" and "Ready in about 3 min" lived only in
+  the stats card, which scrolls and is not on the other screens, so a
+  barista a step back could not tell a sleeping or warming machine from a
+  ready one. `BarState.tsx` shows the card's words (`describeMachineState`,
+  `isHeatingUp`, time-to-ready's estimate, `readyInText` now shared from
+  `format.ts`), in 17 px at 650, between the spacer and the row:
+  - A shot is "Pulling a shot" from start to end
+    (`describeMachineStateBrief`): its phase and step change every few
+    seconds, and the Shot view names them.
+  - While the machine heats with an estimate, "Ready in about 3 min" under
+    it in `label`, ink-muted. It takes the room the bar has left and never
+    pushes a control (an ellipsis and a title as the last resort, which the
+    sweep at every width from 360 px never reached).
+  - An upright phone has no room beside its row, so the bar has a second
+    line for it, 28 px, the state in 15 px with the countdown after it (the
+    bar is 80 px there). The bar's height never changes with the state, so
+    nothing under it moves (D291). Turned down: the state in the wordmark's
+    place (about 46 px at 390 px, too little for "Sleeping"), a band under
+    the bar outside it, and a two-row bar with the row's words (52 px more
+    of the chat for the starts' labels).
+  - It is the one polite live region for the state, heard as "Machine:
+    Heating"; the card's state line, which comes and goes with the chat, no
+    longer is one, so a change is said once.
+  - No colour of its own: the words are the state, and the accent stays for
+    actions.

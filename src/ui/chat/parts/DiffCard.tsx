@@ -9,7 +9,6 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import BackHandIcon from '@mui/icons-material/BackHandOutlined';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
-import UndoIcon from '@mui/icons-material/Undo';
 import { useWordsTemperatureUnit } from '../../../app/services.tsx';
 import { inTemperatureUnit } from '../../../coach/temperature.ts';
 import { TID } from '../../testIds.ts';
@@ -18,13 +17,10 @@ import type { DiffPart } from './types.ts';
 
 export interface DiffCardProps {
   part: DiffPart;
-  /** True while the coach is working; blocks Confirm / Not now / Undo. */
+  /** True while the coach is working; blocks Confirm / Not now. */
   disabled?: boolean;
-  /** Show Undo: the change can be undone and this is the latest applied card. */
-  showUndo: boolean;
   onConfirm(): void;
   onDecline(): void;
-  onUndo(): void;
 }
 
 /** The card's words with every temperature in the barista's unit (D176); the part as it was in °C. */
@@ -74,7 +70,7 @@ function DiffLine({ line }: { line: string }) {
   );
 }
 
-function StatusLine({ part, showUndo, disabled, onUndo }: Pick<DiffCardProps, 'part' | 'showUndo' | 'disabled' | 'onUndo'>) {
+function StatusLine({ part }: Pick<DiffCardProps, 'part'>) {
   switch (part.status) {
     case 'applying':
       return (
@@ -96,24 +92,12 @@ function StatusLine({ part, showUndo, disabled, onUndo }: Pick<DiffCardProps, 'p
                 ? 'Kept. Pull the next shot the same way.'
                 : 'Confirmed. Make the change before your next shot.'}
           </Typography>
-          {showUndo ? (
-            <Button
-              variant="tonal"
-              startIcon={<UndoIcon />}
-              data-testid={TID.diffUndo}
-              disabled={disabled}
-              onClick={onUndo}
-              sx={{ minHeight: 48 }}
-            >
-              Undo
-            </Button>
-          ) : null}
         </Stack>
       );
     case 'declined':
       return (
         <Typography variant="body2" role="status" sx={{ color: 'text.secondary' }}>
-          Not applied. Nothing changed on the machine.
+          Not applied. Nothing changed on the machine. Changed your mind? Ask the coach for it.
         </Typography>
       );
     case 'failed':
@@ -123,6 +107,7 @@ function StatusLine({ part, showUndo, disabled, onUndo }: Pick<DiffCardProps, 'p
           <Typography variant="body2">{part.error ?? 'The change could not be loaded onto the machine.'}</Typography>
         </Stack>
       );
+    // Only in chats stored before CafAI dropped Undo (D300).
     case 'undone':
       return (
         <Typography variant="body2" role="status" sx={{ color: 'text.secondary' }}>
@@ -145,7 +130,7 @@ function StatusLine({ part, showUndo, disabled, onUndo }: Pick<DiffCardProps, 'p
  * until the barista taps Confirm. Its temperatures read in the barista's unit
  * (D176): CafAI's lines are kept in °C, the coach's words as it wrote them.
  */
-export function DiffCard({ part: kept, disabled = false, showUndo, onConfirm, onDecline, onUndo }: DiffCardProps) {
+export function DiffCard({ part: kept, disabled = false, onConfirm, onDecline }: DiffCardProps) {
   const part = useInTemperatureUnit(kept);
   const pending = part.status === 'pending';
   return (
@@ -224,7 +209,7 @@ export function DiffCard({ part: kept, disabled = false, showUndo, onConfirm, on
         </>
       ) : (
         <Box sx={{ mt: 1.25 }}>
-          <StatusLine part={part} showUndo={showUndo} disabled={disabled} onUndo={onUndo} />
+          <StatusLine part={part} />
         </Box>
       )}
 

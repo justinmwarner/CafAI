@@ -12,15 +12,17 @@ import { everythingDecaidSaw, fillField, machineRow, openApp, statsCard } from '
 /** Steam at the mock's own pace (four seconds), so Stop has something to stop. */
 const OWN_PACE = 1;
 
-test('the top bar has the machine row, and the stats card the live status, Tare and Sleep', async ({ page }) => {
+test("the top bar has the machine row with Sleep and the machine's state, and the stats card the live status and Tare", async ({ page }) => {
   await openApp(page);
   const card = statsCard(page);
-  for (const id of [TID.connectionStatus, TID.machineState, TID.groupTemp, TID.steamTemp, TID.waterLevel, TID.scaleWeight, TID.tareButton, TID.sleepWakeButton]) {
+  for (const id of [TID.connectionStatus, TID.machineState, TID.groupTemp, TID.steamTemp, TID.waterLevel, TID.scaleWeight, TID.tareButton]) {
     await expect(card.getByTestId(id)).toBeVisible();
   }
-  for (const id of [TID.espressoButton, TID.steamButton, TID.flushButton, TID.hotWaterButton]) {
+  await expect(card.getByTestId(TID.sleepWakeButton)).toHaveCount(0);
+  for (const id of [TID.espressoButton, TID.steamButton, TID.flushButton, TID.hotWaterButton, TID.sleepWakeButton]) {
     await expect(machineRow(page).getByTestId(id)).toBeVisible();
   }
+  await expect(page.getByRole('banner').getByTestId(TID.barStateWord)).toHaveText('Ready');
   // The graph is on Shot, a tap away, not beside the coach.
   await expect(page.getByTestId(TID.liveGraph)).toHaveCount(0);
   await page.getByTestId(TID.navShot).click();
@@ -44,15 +46,30 @@ test('steam starts from the row, Stop takes its box, and Stop returns to idle', 
   await expect(machineRow(page).getByTestId(TID.steamButton)).toBeVisible();
 });
 
-test('sleep and wake from the stats card; asleep, the row offers Wake alone', async ({ page }) => {
+test("sleep and wake from the top bar, which says so in words; asleep, the row offers Wake alone in Sleep's place", async ({ page }) => {
   await openApp(page);
   const card = statsCard(page);
-  await card.getByTestId(TID.sleepWakeButton).click();
-  await expect(card.getByTestId(TID.machineState)).toContainText(/sleep/i);
-  await expect(machineRow(page).getByRole('button')).toHaveText(['Wake']);
-  await card.getByTestId(TID.sleepWakeButton).click();
+  const row = machineRow(page);
+  const sleepWake = row.getByTestId(TID.sleepWakeButton);
+  const state = page.getByRole('banner').getByTestId(TID.barStateWord);
+  await expect(row.getByRole('button')).toHaveText(['Espresso', 'Steam', 'Flush', 'Hot water', 'Sleep']);
+  const sleepBox = (await sleepWake.boundingBox())!;
+  await sleepWake.click();
+  await expect(state).toHaveText('Sleeping');
+  await expect(card.getByTestId(TID.machineState)).toHaveText('Sleeping');
+  await expect(row.getByRole('button')).toHaveText(['Wake']);
+  // Where Sleep was, under the finger that pressed it.
+  const wakeBox = (await sleepWake.boundingBox())!;
+  for (const key of ['x', 'y', 'width', 'height'] as const) {
+    expect(Math.abs(wakeBox[key] - sleepBox[key]), `Wake in Sleep's box: ${key}`).toBeLessThanOrEqual(0.5);
+  }
+  // Held for a moment after it turns, then live.
+  await expect(sleepWake).toBeEnabled();
+  await sleepWake.click();
+  await expect(state).not.toHaveText('Sleeping');
   await expect(card.getByTestId(TID.machineState)).not.toContainText(/sleep/i);
-  await expect(machineRow(page).getByTestId(TID.espressoButton)).toBeVisible();
+  await expect(row.getByTestId(TID.espressoButton)).toBeVisible();
+  await expect(sleepWake).toHaveAccessibleName('Sleep');
 });
 
 test('a way back to the skin switcher and Decaid settings is always on screen', async ({ page }) => {

@@ -121,7 +121,9 @@ test('the second shot of a bag draws the first under it: while it pulls, on its 
   const view = page.getByTestId(TID.shotView);
   await expect(view.getByRole('heading', { name: 'Live shot' })).toBeVisible();
   const key = view.getByTestId(TID.shotGuideKey);
-  await expect(key).toHaveText(/^Previous shot · \d+\.\d s · \d+\.\d g$/);
+  // With the version it ran on, as the heading names the one on the machine.
+  await expect(key).toHaveText(/^Previous shot · v1 · \d+\.\d s · \d+\.\d g$/);
+  await expect(view.getByTestId(TID.shotRecipe)).toContainText('Kiambu AA v1');
   await expect(view.getByRole('img', { name: /with the pressure and flow of your previous shot under them$/ })).toBeVisible();
   await expect(view.getByRole('heading', { name: 'Live shot' })).toBeVisible();
   await setMockSpeed(page, SPEED);
@@ -145,7 +147,7 @@ test('the second shot of a bag draws the first under it: while it pulls, on its 
   // Its graph, opened from the card, draws the first under it too.
   await second.getByTestId(TID.openShotGraph).click();
   await expect(view).toContainText('Last shot');
-  await expect(view.getByTestId(TID.shotGuideKey)).toHaveText(/^Previous shot · \d+\.\d s · \d+\.\d g$/);
+  await expect(view.getByTestId(TID.shotGuideKey)).toHaveText(/^Previous shot · v1 · \d+\.\d s · \d+\.\d g$/);
   await goTo(page, 'coach');
   await expect(cards).toHaveCount(2);
 

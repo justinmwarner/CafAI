@@ -66,13 +66,11 @@ describe('ChatSurface: the pause card in the chat (D240)', () => {
         messages={[...conversation('options'), paused]}
         busy={false}
         placeholder="Say how it tasted"
-        canUndo={false}
         onSend={vi.fn()}
         onPickTemplate={vi.fn()}
         onAnswerOptions={vi.fn()}
         onConfirm={vi.fn()}
         onDecline={vi.fn()}
-        onUndo={vi.fn()}
         onRateShot={vi.fn()}
       />,
     );

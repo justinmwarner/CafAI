@@ -43,19 +43,16 @@ test('opens on Kiambu AA v4 with every kind of card, both bags and the history',
 
   // The bag picker lists both bags, the active one first.
   await expect(page.getByTestId(TID.bagPicker).locator('option')).toHaveText(['Kiambu AA', 'Santos']);
-  await expect(page.getByTestId(TID.undoButton)).toBeVisible();
 
   await expect(page.getByTestId(TID.templateCard('blooming-espresso'))).toContainText('In use');
   const shots = page.getByTestId(TID.shotCard);
   await expect(shots.first()).toBeVisible();
   expect(await shots.count()).toBeGreaterThanOrEqual(4);
 
-  // Change cards: the latest applied version with Undo, a declined one, an undone one.
-  await expect(diffCards(page, 'applied').filter({ hasText: 'Saved as Kiambu AA v4' }).getByTestId(TID.diffUndo)).toBeVisible();
-  await expect(page.getByTestId(TID.diffUndo)).toHaveCount(1);
+  // Change cards: the latest applied version and a declined one; no Undo anywhere: the coach brings a version back (D300).
+  await expect(diffCards(page, 'applied').filter({ hasText: 'Saved as Kiambu AA v4' })).toBeVisible();
   await expect(diffCards(page, 'declined')).toHaveCount(1);
-  await expect(diffCards(page, 'undone')).toHaveCount(1);
-  await expect(page.getByText('Back on Kiambu AA v2.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /undo/i })).toHaveCount(0);
   await expect(page.getByText('Set the grinder to 14.5 before the next shot (Decaid lists 0.5 steps for your Niche Zero).')).toBeVisible();
 
   // The open question waits for a tap.
