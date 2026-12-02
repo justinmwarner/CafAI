@@ -6,7 +6,7 @@ import { applyLever } from './levers.ts';
 import { profileId } from './profileId.ts';
 import { getTemplate } from './templates/index.ts';
 import { checkStructure } from './validator.ts';
-import { buildVersionProfile, MAX_TITLE_LENGTH, versionTitle } from './version.ts';
+import { buildVersionProfile, MAX_TITLE_LENGTH, splitVersionTitle, versionTitle } from './version.ts';
 
 const bloomingT = getTemplate('blooming-espresso')!;
 
@@ -30,6 +30,22 @@ describe('versionTitle', () => {
     expect(() => versionTitle('  ', 1)).toThrow(/name/);
     expect(() => versionTitle('Kiambu', 0)).toThrow(/version/);
     expect(() => versionTitle('Kiambu', 1.5)).toThrow(/version/);
+  });
+});
+
+describe('splitVersionTitle', () => {
+  it('cuts a version title before its version', () => {
+    expect(splitVersionTitle('Kiambu AA v2')).toEqual({ name: 'Kiambu AA', suffix: ' v2' });
+    expect(splitVersionTitle(versionTitle('A very long bag name that goes on and on', 12))).toEqual({
+      name: 'A very long bag name that goes on',
+      suffix: ' v12',
+    });
+  });
+
+  it('keeps a title without a version whole', () => {
+    expect(splitVersionTitle('Blooming Espresso')).toEqual({ name: 'Blooming Espresso', suffix: '' });
+    expect(splitVersionTitle('LRv3')).toEqual({ name: 'LRv3', suffix: '' });
+    expect(splitVersionTitle('v2')).toEqual({ name: 'v2', suffix: '' });
   });
 });
 

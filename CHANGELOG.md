@@ -36,6 +36,19 @@ workflow checks against it. Settings > About shows the version you run.
 - **Stop is one Tab away when a shot takes the screen.** From a keyboard, a
   shot or a drink started at the machine puts you on the machine's buttons,
   so Tab is Stop; before, it was the third Tab stop, after Next step.
+### Which recipe is on the machine
+
+- **The Shot screen names the recipe on the machine.** Its heading reads
+  "Live shot · Kiambu AA v4" (and "Last shot · …" after), and the previous
+  shot under the curves says which version it ran on ("Previous shot · v3").
+- **A new bag says which recipe is still on the machine.** Under "No
+  profile yet", "Kiambu AA v4 is still on the machine".
+- **History marks Active only the version on the machine.** Another bag's
+  version in use reads "Current", so two bags are never both Active.
+- **The Shot screen shows the brew temperature.** A Temperature readout, the
+  water as it enters the coffee, with the profile's target, in °C or °F as
+  you chose.
+
 ### The coach's chat
 
 - **The keyboard keeps its place in the chat.** After Use this, a taste

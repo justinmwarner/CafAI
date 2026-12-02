@@ -243,4 +243,21 @@ describe("shot buffer: the clock stops on the pour's last frame", () => {
     buffer.push(frame(14, 'pouring'));
     expect(buffer.elapsedS()).toBe(4);
   });
+
+  it("keeps the brew temperature of the pour's latest frame, and as the pour ended once it is over", () => {
+    const buffer = createShotBuffer();
+    buffer.push(frame(0, 'preparingForShot', { mixTemperature: 70, targetMixTemperature: 0 }));
+    expect(buffer.brewTemperature()).toBeNull();
+    buffer.push(frame(1, 'preinfusion', { mixTemperature: 91.5, targetMixTemperature: 92 }));
+    expect(buffer.brewTemperature()).toEqual({ mixC: 91.5, targetC: 92 });
+    // A reading not sent, and a target of 0 (none).
+    buffer.push(frame(2, 'pouring', { mixTemperature: null, targetMixTemperature: 0 }));
+    expect(buffer.brewTemperature()).toEqual({ mixC: null, targetC: null });
+    buffer.push(frame(3, 'pouring', { mixTemperature: 92.4, targetMixTemperature: 92 }));
+    buffer.push(frame(4, 'pouringDone', { mixTemperature: 80, targetMixTemperature: 0 }));
+    buffer.push(frame(5, 'pouringDone', { mixTemperature: 75, targetMixTemperature: 0 }));
+    expect(buffer.brewTemperature()).toEqual({ mixC: 92.4, targetC: 92 });
+    buffer.reset();
+    expect(buffer.brewTemperature()).toBeNull();
+  });
 });

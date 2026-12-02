@@ -22,8 +22,15 @@
  * little, and the graph must not say one number while the card says another.
  *
  * It is the Shot view's graph, on a tablet and on a phone's Shot tab: the
- * running step, the timer in display size and four big readouts over the
- * plot.
+ * profile on the machine and the running step, the timer in display size and
+ * five big readouts over the plot.
+ *
+ * The fifth is the brew temperature, Decaid's mixTemperature (the water as it
+ * enters the coffee) with the profile's target, in the barista's unit. It is
+ * a readout and not a line: the plot's two axes are bar and ml/s, and grams,
+ * and a third for degrees would crowd a phone's plot for a number that
+ * barely moves. So it has no swatch, as a drink's readouts without a line
+ * have none.
  *
  * Before the first shot there is no time to show: the timer shows a dash.
  * So it does after a shot stopped in its preheat, which left no frame.
@@ -43,8 +50,9 @@ import 'uplot/dist/uPlot.min.css';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { keyframes, useTheme } from '@mui/material/styles';
-import { useCoach, useServices, useTelemetry } from '../../app/services.tsx';
+import { useCoach, useServices, useTelemetry, useTemperatureUnit } from '../../app/services.tsx';
 import type { CoachUiMessage } from '../../app/types.ts';
+import { spokenTemperatureUnit, temperatureIn, temperatureSymbol, type TemperatureUnit } from '../../coach/temperature.ts';
 import type { ShotSummary } from '../../coach/types.ts';
 import { hasCurve, keyFacts, pourCurve, underThem, type PourCurve } from '../compare/comparison.ts';
 import { drawGuide } from '../compare/guide.ts';
@@ -52,10 +60,11 @@ import { GuideSwatch } from '../compare/GuideKey.tsx';
 import { useComparisonSummary, useShotViewComparison } from '../compare/useComparison.ts';
 import type { GraphPalette } from '../palette.ts';
 import { TID } from '../testIds.ts';
+import { TitleWithVersion } from '../TitleWithVersion.tsx';
 import { DASH, formatSeconds } from './format.ts';
 import { useSharedLoadedProfile } from './LoadedProfileContext.tsx';
 import { stepProgress } from './loadedProfileModel.ts';
-import { SERIES_KEYS, type SeriesKey, type ShotBuffer, type ShotValues } from './shotBuffer.ts';
+import { SERIES_KEYS, type BrewTemperature, type ShotBuffer, type ShotValues } from './shotBuffer.ts';
 import { shotTraceFor, type ShotPhase } from './shotTrace.ts';
 
 /** The x axis always shows at least this much, so a fresh shot is not stretched across the width. */
@@ -65,7 +74,7 @@ const TARGET_DASH = [6, 5];
 /** Axis sizes in px; the empty-state hint is centred in the plotting area between them. */
 const AXIS = { left: 30, right: 40, bottom: 26, top: 10 } as const;
 
-type ReadoutKey = 'pressure' | 'flow' | 'weightFlow' | 'weight';
+type ReadoutKey = 'pressure' | 'flow' | 'weightFlow' | 'weight' | 'temperature';
 
 interface ReadoutItem {
   key: ReadoutKey;
@@ -77,9 +86,35 @@ const PRESSURE: ReadoutItem = { key: 'pressure', label: 'Pressure', unit: 'bar' 
 const FLOW: ReadoutItem = { key: 'flow', label: 'Flow', unit: 'ml/s' };
 const WEIGHT_FLOW: ReadoutItem = { key: 'weightFlow', label: 'Weight flow', unit: 'g/s' };
 const WEIGHT: ReadoutItem = { key: 'weight', label: 'Weight', unit: 'g' };
+/** Its unit is the barista's (°C or °F), so paint() writes it, not this. */
+const TEMPERATURE: ReadoutItem = { key: 'temperature', label: 'Temperature', unit: '' };
 
-/** The Shot view's four readouts, in its own order; paint() fills them by key. */
-const READOUTS: readonly ReadoutItem[] = [PRESSURE, FLOW, WEIGHT, WEIGHT_FLOW];
+/** The Shot view's five readouts, in its own order; paint() fills them by key. */
+const READOUTS: readonly ReadoutItem[] = [PRESSURE, FLOW, WEIGHT, WEIGHT_FLOW, TEMPERATURE];
+
+const visuallyHidden = {
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+} as const;
+
+/** A temperature as the readout's target shows it: whole degrees ("93", "199"), as the weight's target is whole grams, so it fits beside the value on a phone. */
+const degrees = (celsius: number, unit: TemperatureUnit) => String(Math.round(temperatureIn(celsius, unit)));
+
+/**
+ * The brew temperature's words: what shows ("92.8 °F", " target 93") and what a
+ * screen reader says ("92.8 degrees Celsius, target 93"). Blank before the pour.
+ */
+export function brewTemperatureText(brew: BrewTemperature | null, unit: TemperatureUnit): { value: string; target: string; spoken: string } {
+  if (brew === null) return { value: '', target: '', spoken: '' };
+  const value = brew.mixC === null ? DASH : `${temperatureIn(brew.mixC, unit).toFixed(1)} ${temperatureSymbol(unit)}`;
+  const target = brew.targetC === null ? '' : ` target ${degrees(brew.targetC, unit)}`;
+  const spokenValue = brew.mixC === null ? 'no reading' : `${temperatureIn(brew.mixC, unit).toFixed(1)} ${spokenTemperatureUnit(unit)}`;
+  return { value, target, spoken: `${spokenValue}${target ? `,${target}` : ''}` };
+}
 
 // Blank until there is a shot; "— bar" beside every key reads as a fault.
 const reading = (value: number | null | undefined, unit: string) =>
@@ -89,7 +124,7 @@ const reading = (value: number | null | undefined, unit: string) =>
 const MACHINE_READOUTS: ReadonlySet<ReadoutKey> = new Set(['pressure', 'flow']);
 
 const readoutValue = (item: ReadoutItem, values: ShotValues | null) => {
-  const value = values?.[item.key] ?? null;
+  const value = item.key === 'temperature' ? null : (values?.[item.key] ?? null);
   // A reading the machine did not send during a shot: the dash, never a 0 (5.8).
   if (value === null && values !== null && MACHINE_READOUTS.has(item.key)) return DASH;
   return reading(value, item.unit);
@@ -307,7 +342,13 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
   const { phase, finishedShotId } = useSyncExternalStore(trace.subscribe, trace.getState);
   const plotHost = useRef<HTMLDivElement>(null);
   const timer = useRef<HTMLSpanElement>(null);
-  const readouts = useRef<Partial<Record<SeriesKey, HTMLSpanElement | null>>>({});
+  const readouts = useRef<Partial<Record<ReadoutKey, HTMLSpanElement | null>>>({});
+  // The brew temperature's target and its words for a screen reader, beside the value paint() writes.
+  const temperatureTarget = useRef<HTMLSpanElement>(null);
+  const temperatureSpoken = useRef<HTMLSpanElement>(null);
+  // In the barista's unit (D174), read by paint() at each frame; a new unit repaints at once.
+  const unit = useTemperatureUnit();
+  const unitRef = useRef(unit);
   const card = useCardNumbers(finishedShotId);
   const shownCard = useRef<CardNumbers | null>(null);
   const repaint = useRef<(() => void) | null>(null);
@@ -320,6 +361,10 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
     return curve && hasCurve(curve) ? curve : null;
   }, [previous]);
   const guideRef = useRef<PourCurve | null>(null);
+  useEffect(() => {
+    unitRef.current = unit;
+    repaint.current?.();
+  }, [unit]);
   // Before the plot's own effect, so a plot made with a guide known draws it from its first paint.
   useEffect(() => {
     guideRef.current = guide;
@@ -329,6 +374,7 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
   // outside the shell (a component test) there is none and they stay blank.
   const shared = useSharedLoadedProfile();
   const stepNames = shared?.stepNames ?? null;
+  const recipe = shared?.title?.trim() || null;
   const targetYieldG = shared?.targetYieldG ?? null;
   // uPlot paints a canvas, out of sx's reach, so it takes the theme's graph
   // colours and font as values. Both stay the same objects for as long as the
@@ -359,6 +405,13 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
       for (const item of READOUTS) {
         const node = readouts.current[item.key];
         if (!node) continue;
+        if (item.key === 'temperature') {
+          const text = brewTemperatureText(buffer.brewTemperature(), unitRef.current);
+          node.textContent = text.value;
+          if (temperatureTarget.current) temperatureTarget.current.textContent = text.target;
+          if (temperatureSpoken.current) temperatureSpoken.current.textContent = text.spoken;
+          continue;
+        }
         if (item.key !== 'weight') {
           node.textContent = readoutValue(item, latest);
           continue;
@@ -437,7 +490,7 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
   }, [card]);
 
   const caption = phase === 'live' ? 'Live shot' : phase === 'done' ? 'Last shot' : 'Shot graph';
-  const readoutRef = (key: SeriesKey) => (node: HTMLSpanElement | null) => {
+  const readoutRef = (key: ReadoutKey) => (node: HTMLSpanElement | null) => {
     readouts.current[key] = node;
   };
 
@@ -496,7 +549,8 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+          // The caption with the profile's name takes at most 60% of the row, so the step keeps room beside it.
+          gridTemplateColumns: 'fit-content(60%) minmax(0, 1fr) auto',
           gridTemplateAreas: '"caption step timer"',
           alignItems: 'center',
           columnGap: 1.25,
@@ -506,8 +560,24 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
       >
         <Box sx={{ gridArea: 'caption', display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
           {phase === 'live' && <LiveDot size={9} />}
-          <Typography variant="subtitle1" component="h2" noWrap sx={{ fontWeight: 700 }}>
-            {caption}
+          {/* The profile on the machine beside the caption, in every phase, so the row never changes (D291); its name gives way, its version never. */}
+          <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700, display: 'flex', minWidth: 0, whiteSpace: 'nowrap' }}>
+            <Box component="span" sx={{ flex: 'none' }}>
+              {caption}
+            </Box>
+            {recipe ? (
+              <Box
+                component="span"
+                data-testid={TID.shotRecipe}
+                title={recipe}
+                sx={{ display: 'flex', minWidth: 0, fontWeight: 550, color: 'text.secondary' }}
+              >
+                <Box component="span" sx={{ flex: 'none', whiteSpace: 'pre' }}>
+                  {' · '}
+                </Box>
+                <TitleWithVersion title={recipe} />
+              </Box>
+            ) : null}
           </Typography>
         </Box>
         {phase !== 'empty' && <StepProgress stepNames={phase === 'live' ? stepNames : null} />}
@@ -531,7 +601,8 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
           m: 0,
           p: 0,
           display: 'grid',
-          gridTemplateColumns: narrow ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))',
+          // In a row, the temperature's column is wider: its value and target are the longest ("201.8 °F target 199").
+          gridTemplateColumns: narrow ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr)',
           columnGap: narrow ? 2 : 1.25,
           rowGap: 1,
         }}
@@ -539,19 +610,22 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
         {READOUTS.map((item) => (
           <Box component="li" key={item.key} sx={{ minWidth: 0 }}>
             <Typography variant="label" component="div" color="text.secondary" noWrap>
-              <Box
-                component="span"
-                aria-hidden
-                sx={{
-                  display: 'inline-block',
-                  width: 12,
-                  height: 3,
-                  borderRadius: 1,
-                  bgcolor: colors[item.key],
-                  verticalAlign: 'middle',
-                  mr: 0.75,
-                }}
-              />
+              {/* The series' swatch, for a readout the plot draws. */}
+              {item.key === 'temperature' ? null : (
+                <Box
+                  component="span"
+                  aria-hidden
+                  sx={{
+                    display: 'inline-block',
+                    width: 12,
+                    height: 3,
+                    borderRadius: 1,
+                    bgcolor: colors[item.key],
+                    verticalAlign: 'middle',
+                    mr: 0.75,
+                  }}
+                />
+              )}
               {item.label}
             </Typography>
             {/* No overflow clip: at this line height it would cut the descender of the g. */}
@@ -568,9 +642,27 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
                 '& [data-missing] + span': { display: 'none' },
               }}
             >
-              <span ref={readoutRef(item.key)}>{readoutValue(item, null)}</span>
+              <span
+                ref={readoutRef(item.key)}
+                data-testid={item.key === 'temperature' ? TID.shotTemperature : undefined}
+                aria-hidden={item.key === 'temperature' ? true : undefined}
+              >
+                {readoutValue(item, null)}
+              </span>
               {/* Beside the node paint() writes, never in it, so the target survives every frame.
                   Not before a shot: the weight is blank then, and "of 36" alone reads as a fault. */}
+              {/* The brew temperature's target, written by paint() as the steps change it, and the words a screen reader says. */}
+              {item.key === 'temperature' && (
+                <>
+                  <Box
+                    component="span"
+                    ref={temperatureTarget}
+                    aria-hidden
+                    sx={{ fontSize: '0.5em', fontWeight: 550, letterSpacing: 0, color: 'text.secondary' }}
+                  />
+                  <Box component="span" ref={temperatureSpoken} sx={visuallyHidden} />
+                </>
+              )}
               {item.key === 'weight' && targetYieldG !== null && phase !== 'empty' && (
                 <Box
                   component="span"

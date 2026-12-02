@@ -9,6 +9,8 @@ import { TID } from '../testIds.ts';
 import { KIAMBU, KIAMBU_ITERATIONS, KIAMBU_VERSIONS, SANTOS } from '../chat/testing/fixtures.ts';
 import { previewTheme } from '../chat/testing/previewTheme.ts';
 import { fadedElements, renderWithServices } from '../chat/testing/render.tsx';
+import { LoadedProfileContextForTests } from '../machine/LoadedProfileContext.tsx';
+import type { MachineVersion } from '../machine/loadedProfileModel.ts';
 import { HistoryScreen } from './HistoryScreen.tsx';
 
 function seeded(options: { insideDecaid?: boolean } = {}): FakeServices {
@@ -18,11 +20,23 @@ function seeded(options: { insideDecaid?: boolean } = {}): FakeServices {
   });
 }
 
-function renderHistory(bagId: string | null, services = seeded()) {
+function renderHistory(bagId: string | null, services = seeded(), onMachine?: MachineVersion | null) {
   const onSelectBag = vi.fn();
-  const result = renderWithServices(<HistoryScreen bagId={bagId} onSelectBag={onSelectBag} />, services);
+  const screenUi = <HistoryScreen bagId={bagId} onSelectBag={onSelectBag} />;
+  // The shell's one workflow read, when a test says which version the machine holds.
+  const ui =
+    onMachine === undefined ? (
+      screenUi
+    ) : (
+      <LoadedProfileContextForTests.Provider value={{ title: onMachine?.title ?? null, mark: null, stepNames: null, targetYieldG: null, onMachine }}>
+        {screenUi}
+      </LoadedProfileContextForTests.Provider>
+    );
+  const result = renderWithServices(ui, services);
   return { ...result, onSelectBag };
 }
+
+const KIAMBU_V3_ON_MACHINE: MachineVersion = { versionId: 'ver-3', bagId: KIAMBU.id, title: 'Kiambu AA v3' };
 
 afterEach(() => {
   delete (URL as { createObjectURL?: unknown }).createObjectURL;
@@ -74,11 +88,38 @@ describe('HistoryScreen bag detail', () => {
     expect(v1).toHaveTextContent('Superseded');
     expect(v2).toHaveTextContent('Raise brew temperature by 1 °C');
     expect(within(v2).getByText('92.0 °C')).toHaveStyle({ textDecoration: 'line-through' });
-    expect(v3).toHaveTextContent('Active');
+    // Nothing known on the machine (no shell): the bag's version in use is only Current.
+    expect(v3).toHaveTextContent('Current');
+    expect(v3).not.toHaveTextContent('Active');
     expect(v3).toHaveTextContent('Yield:');
     expect(v4).toHaveTextContent('Undone');
     // Newest first.
     expect(v4.compareDocumentPosition(v1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('marks Active, green, only the version on the machine', async () => {
+    const { palette } = previewTheme;
+    renderHistory(KIAMBU.id, seeded(), KIAMBU_V3_ON_MACHINE);
+    const v3 = await screen.findByTestId(TID.historyVersion(3));
+    const chip = within(v3).getByText('Active').closest<HTMLElement>('.MuiChip-root')!;
+    expect(chip).toHaveClass('MuiChip-filled');
+    expect(v3).toHaveStyle({ borderColor: palette.success.main });
+    expect(v3).toHaveAttribute('data-on-machine', 'true');
+    for (const n of [1, 2, 4]) expect(screen.getByTestId(TID.historyVersion(n))).not.toHaveTextContent('Active');
+  });
+
+  it("reads Current, quietly, on a bag's version in use while the machine holds another bag's", async () => {
+    renderHistory(KIAMBU.id, seeded(), { versionId: 'santos-v1', bagId: SANTOS.id, title: 'Santos v1' });
+    const v3 = await screen.findByTestId(TID.historyVersion(3));
+    const chip = within(v3).getByText('Current').closest<HTMLElement>('.MuiChip-root')!;
+    expect(chip).toHaveClass('MuiChip-outlined');
+    expect(chip).toHaveClass('MuiChip-colorDefault');
+    expect(v3).not.toHaveAttribute('data-on-machine');
+  });
+
+  it('is not Active when the workflow names the version but its title is not the one on the machine (D41)', async () => {
+    renderHistory(KIAMBU.id, seeded(), { ...KIAMBU_V3_ON_MACHINE, title: 'Something else' });
+    expect(await screen.findByTestId(TID.historyVersion(3))).toHaveTextContent('Current');
   });
 
   it('shows an undone version in the muted ink, its Undone chip still in warning, never faded', async () => {

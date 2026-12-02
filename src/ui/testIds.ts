@@ -60,6 +60,10 @@ export const TID = {
   /** The shot drawn faintly under another (D180): its bands on a shot card, and its key on the card and over the Shot view's plot. */
   shotGuide: 'shot-guide',
   shotGuideKey: 'shot-guide-key',
+  /** The Shot view's heading: the profile on the machine ("Kiambu AA v2"). */
+  shotRecipe: 'shot-recipe',
+  /** The Shot view's brew temperature readout's value. */
+  shotTemperature: 'shot-temperature',
 
   // Coach / chat
   newBag: 'new-bag',
@@ -67,6 +71,8 @@ export const TID = {
   /** The bag's name as the picker shows it, drawn under the native select. */
   bagPickerLabel: 'bag-picker-label',
   activeVersion: 'active-version',
+  /** Under "No profile yet": the profile still on the machine. */
+  stillOnMachine: 'still-on-machine',
   chat: 'chat',
   composerInput: 'composer-input',
   composerSend: 'composer-send',

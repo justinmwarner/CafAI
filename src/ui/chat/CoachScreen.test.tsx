@@ -8,6 +8,7 @@ import type { CoachState, CoachUiMessage } from '../../app/types.ts';
 import type { LiveSample, ShotStateEvent } from '../../api/types.ts';
 import { createFakeServicesShowing } from '../testing/displayServices.ts';
 import { createFakeServices, createFakeUsage, IDLE_TELEMETRY, type FakeServices } from '../testing/fakeServices.ts';
+import { LoadedProfileContextForTests } from '../machine/LoadedProfileContext.tsx';
 import { TID } from '../testIds.ts';
 import { THINKING_SLOW_AFTER_S } from './ChatSurface.tsx';
 import { bagLabels, CoachScreen } from './CoachScreen.tsx';
@@ -271,6 +272,25 @@ describe('CoachScreen', () => {
 
   it('says when no profile is loaded yet', () => {
     renderCoach(coachStateFor('templates'));
+    expect(screen.getByTestId(TID.activeVersion)).toHaveTextContent('No profile yet');
+    // Outside the shell nothing is known of the machine, so nothing more is said.
+    expect(screen.queryByTestId(TID.stillOnMachine)).not.toBeInTheDocument();
+  });
+
+  it("under No profile yet, says which profile the machine still holds, only while it is connected", () => {
+    const services = createFakeServices({ coach: coachStateFor('templates') });
+    const onMachine = { versionId: 'ver-4', bagId: SANTOS.id, title: 'Santos v4' };
+    renderWithServices(
+      <LoadedProfileContextForTests.Provider value={{ title: 'Santos v4', mark: null, stepNames: null, targetYieldG: null, onMachine }}>
+        <CoachScreen />
+      </LoadedProfileContextForTests.Provider>,
+      services,
+    );
+    const still = screen.getByTestId(TID.stillOnMachine);
+    expect(still).toHaveTextContent('Santos v4 is still on the machine');
+    expect(still).toHaveAttribute('title', 'Santos v4 is still on the machine');
+    act(() => services.telemetry.setState({ machineConnected: false }));
+    expect(screen.queryByTestId(TID.stillOnMachine)).not.toBeInTheDocument();
     expect(screen.getByTestId(TID.activeVersion)).toHaveTextContent('No profile yet');
   });
 

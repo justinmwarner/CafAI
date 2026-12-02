@@ -43,7 +43,7 @@ function readout(label: string): string {
 
 /** The app's shared loaded-profile reading, as the shell's provider hands it out. */
 function reading(patch: Partial<LoadedProfileState> = {}): LoadedProfileState {
-  return { title: 'Kiambu AA v2', mark: 'thisBag', stepNames: null, targetYieldG: null, ...patch };
+  return { title: 'Kiambu AA v2', mark: 'thisBag', stepNames: null, targetYieldG: null, onMachine: null, ...patch };
 }
 
 function withReading(value: LoadedProfileState, node: ReactElement): ReactElement {
@@ -633,7 +633,7 @@ describe('LiveShotGraph', () => {
 });
 
 describe("LiveShotGraph: the Shot view's readouts and step", () => {
-  it('has four labelled readouts, and writes the latest values into them', () => {
+  it('has five labelled readouts, and writes the latest values into them', () => {
     const { services } = renderWithServices(<LiveShotGraph />);
     const list = screen.getByRole('list', { name: 'Shot readouts' });
     expect(within(list).getAllByRole('listitem').map((item) => item.firstElementChild?.textContent)).toEqual([
@@ -641,6 +641,7 @@ describe("LiveShotGraph: the Shot view's readouts and step", () => {
       'Flow',
       'Weight',
       'Weight flow',
+      'Temperature',
     ]);
     expect(screen.getByText(/pull a shot/i)).toBeInTheDocument();
     expect(screen.getByTestId(TID.shotTimer)).toHaveTextContent(DASH);
@@ -901,6 +902,81 @@ describe("LiveShotGraph: the Shot view's readouts and step", () => {
     expect(fakePlots).toHaveLength(1);
   });
 
+  it("shows the brew temperature (Decaid's mixTemperature) with its target, in the barista's unit, spoken in words", async () => {
+    const services = createFakeServices();
+    renderWithServices(<LiveShotGraph />, services);
+    const item = () => readoutItem('Temperature');
+    const value = () => screen.getByTestId(TID.shotTemperature);
+    // No swatch: the plot draws no temperature line.
+    expect(item().firstElementChild!.children).toHaveLength(0);
+    expect(value()).toHaveTextContent(/^$/);
+
+    const at = (tS: number, mixTemperature: number | null, targetMixTemperature: number | null, substate = 'pouring') => {
+      const base = sample(tS, substate);
+      return { ...base, machine: { ...base.machine, mixTemperature, targetMixTemperature } };
+    };
+    act(() => services.telemetry.emitShot({ type: 'started', shotId: 'shot-1' }));
+    // The preheat is never recorded: its target means nothing.
+    act(() => services.telemetry.emitSample(at(0, 80, 0, 'preparingForShot')));
+    runFrames();
+    expect(value()).toHaveTextContent(/^$/);
+    act(() => services.telemetry.emitSample(at(1, 92.84, 93)));
+    runFrames();
+    expect(value()).toHaveTextContent('92.8 °C');
+    expect(value()).toHaveAttribute('aria-hidden', 'true');
+    expect(item()).toHaveTextContent('92.8 °C target 93');
+    expect(item()).toHaveTextContent('92.8 degrees Celsius, target 93');
+
+    // The barista's unit, at once.
+    await act(() => services.temperatureUnit.set('fahrenheit'));
+    runFrames();
+    expect(value()).toHaveTextContent('199.1 °F');
+    expect(item()).toHaveTextContent('199.1 °F target 199');
+    expect(item()).toHaveTextContent('199.1 degrees Fahrenheit, target 199');
+    expect(item()).not.toHaveTextContent('°C');
+
+    // No reading: the dash; no target (0): none shown.
+    act(() => services.telemetry.emitSample(at(2, null, 0)));
+    runFrames();
+    expect(value()).toHaveTextContent(DASH);
+    expect(item()).not.toHaveTextContent('target');
+
+    // After the pour it stays as the pour ended, not as the group cools in the stopping frames.
+    act(() => services.telemetry.emitSample(at(3, 93, 93)));
+    act(() => services.telemetry.emitSample(at(4, 70, 0, 'pouringDone')));
+    act(() => services.telemetry.emitShot({ type: 'finished', shotId: 'shot-1', stopReason: 'targetWeight' }));
+    runFrames();
+    expect(screen.getByText('Last shot')).toBeInTheDocument();
+    expect(value()).toHaveTextContent('199.4 °F');
+
+    // A new shot starts blank.
+    act(() => services.telemetry.emitShot({ type: 'started', shotId: 'shot-2' }));
+    expect(value()).toHaveTextContent(/^$/);
+  });
+
+  it('names the profile on the machine in the heading, before, during and after a shot, its version never cut', () => {
+    const services = createFakeServices();
+    const { rerenderWith } = renderWithServices(withReading(reading(), <LiveShotGraph />), services);
+    const heading = () => screen.getByRole('heading', { level: 2 });
+    expect(heading()).toHaveTextContent('Shot graph · Kiambu AA v2');
+    act(() => services.telemetry.emitShot({ type: 'started', shotId: 'shot-1' }));
+    expect(heading()).toHaveTextContent('Live shot · Kiambu AA v2');
+    expect(screen.getByTestId(TID.shotRecipe)).toHaveAttribute('title', 'Kiambu AA v2');
+    // The version in its own part, which never shrinks.
+    expect(within(screen.getByTestId(TID.shotRecipe)).getByText('v2', { exact: false })).toHaveStyle({ flexShrink: '0' });
+    act(() => services.telemetry.emitShot({ type: 'finished', shotId: 'shot-1', stopReason: null }));
+    act(() => services.telemetry.emitShot({ type: 'started', shotId: 'shot-2' }));
+    act(() => services.telemetry.emitSample(sample(1)));
+    act(() => services.telemetry.emitShot({ type: 'finished', shotId: 'shot-2', stopReason: null }));
+    expect(heading()).toHaveTextContent('Last shot · Kiambu AA v2');
+    // Another app's profile is named whole; with none read, the caption alone.
+    rerenderWith(withReading(reading({ title: 'Blooming Espresso' }), <LiveShotGraph />));
+    expect(heading()).toHaveTextContent('Last shot · Blooming Espresso');
+    rerenderWith(withReading(reading({ title: null }), <LiveShotGraph />));
+    expect(heading()).toHaveTextContent(/^Last shot$/);
+    expect(screen.queryByTestId(TID.shotRecipe)).not.toBeInTheDocument();
+  });
+
   it('shows no lone "of 36" before a shot: the target comes with the shot and stays with the last one', () => {
     const services = createFakeServices();
     renderWithServices(withReading(reading({ targetYieldG: 36 }), <LiveShotGraph />), services);
@@ -991,7 +1067,7 @@ describe('LiveShotGraph: the shot under this one (D178-D182)', () => {
       for (const t of [0, 1, 2]) services.telemetry.emitSample(sample(t));
     });
     runFrames();
-    expect(key()).toHaveTextContent('Previous shot · 32.5 s · 38.6 g');
+    expect(key()).toHaveTextContent('Previous shot · v1 · 32.5 s · 38.6 g');
     expect(plotArea()).toHaveAccessibleName(
       'Pressure, flow and weight over the shot, with the pressure and flow of your previous shot under them',
     );

@@ -24,7 +24,7 @@ const WATCHING = "I'm watching this shot. I'll read the curves once it's done.";
  * By default the bag's version, on the machine.
  */
 function reading(patch: Partial<LoadedProfileState> = {}): LoadedProfileState {
-  return { title: 'Kiambu AA v2', mark: 'thisBag', stepNames: null, targetYieldG: 36, ...patch };
+  return { title: 'Kiambu AA v2', mark: 'thisBag', stepNames: null, targetYieldG: 36, onMachine: null, ...patch };
 }
 
 function withReading(value: LoadedProfileState, node: ReactElement): ReactElement {

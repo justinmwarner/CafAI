@@ -39,7 +39,7 @@ function shotScreen(page: Page): Locator {
   return page.getByTestId(TID.shotView);
 }
 
-/** The shot route is up with the big graph (its four readouts) and the coach's note, over the hidden coach. */
+/** The shot route is up with the big graph (its five readouts) and the coach's note, over the hidden coach. */
 async function expectShotOnScreen(page: Page): Promise<void> {
   await expect(page).toHaveURL(/#\/shot$/);
   await expect(shotScreen(page)).toBeVisible();

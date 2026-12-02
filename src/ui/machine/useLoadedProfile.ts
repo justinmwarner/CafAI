@@ -3,12 +3,14 @@ import { useCoach, useServices, useTelemetry } from '../../app/services.tsx';
 import {
   createRefresher,
   isActiveBagVersion,
+  machineVersion,
   profileMark,
   profileStepNames,
   readLoadedProfile,
   sameStepNames,
   workflowTargetYield,
   type LoadedProfileReading,
+  type MachineVersion,
   type ProfileMark,
   type Refresher,
 } from './loadedProfileModel.ts';
@@ -25,6 +27,8 @@ export interface LoadedProfileState {
   stepNames: readonly string[] | null;
   /** The workflow's stop-at-weight target in grams; null while the stop is off or nothing has been read. */
   targetYieldG: number | null;
+  /** The CafAI version on the machine, whichever bag it is (machineVersion); null when none is, or it is not known. */
+  onMachine: MachineVersion | null;
 }
 
 /**
@@ -135,5 +139,17 @@ export function useLoadedProfile(): LoadedProfileState {
 
   const title = reading?.title ?? null;
   const mark = profileMark(isBagVersion, load, connected);
-  return useMemo(() => ({ title, mark, stepNames, targetYieldG }), [title, mark, stepNames, targetYieldG]);
+  // By value: every read makes a new reading, and a read that changed nothing must re-render nothing.
+  const machine = machineVersion(reading, isBagVersion, mark, connected);
+  const machineId = machine?.versionId ?? null;
+  const machineBag = machine?.bagId ?? null;
+  const machineTitle = machine?.title ?? null;
+  const onMachine = useMemo(
+    () => (machineId === null ? null : { versionId: machineId, bagId: machineBag, title: machineTitle ?? '' }),
+    [machineId, machineBag, machineTitle],
+  );
+  return useMemo(
+    () => ({ title, mark, stepNames, targetYieldG, onMachine }),
+    [title, mark, stepNames, targetYieldG, onMachine],
+  );
 }

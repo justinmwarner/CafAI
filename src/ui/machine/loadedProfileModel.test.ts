@@ -6,6 +6,8 @@ import blooming from '../../coach/templates/source/Blooming_espresso.json';
 import {
   createRefresher,
   isActiveBagVersion,
+  isOnMachine,
+  machineVersion,
   profileMark,
   profileStepNames,
   readLoadedProfile,
@@ -306,5 +308,31 @@ describe('createRefresher', () => {
     refresher.soon();
     await vi.advanceTimersByTimeAsync(1000);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the version on the machine, any bag', () => {
+  const kiambu: LoadedProfileReading = { title: 'Kiambu AA v2', versionId: 'ver_2', bagId: 'bag_1' };
+
+  it("is the workflow's tagged version while the machine is connected", () => {
+    expect(machineVersion(kiambu, true, 'thisBag', true)).toEqual({ versionId: 'ver_2', bagId: 'bag_1', title: 'Kiambu AA v2' });
+    // Another bag's version, left on the machine by a New bag: no load of its own to wait for.
+    expect(machineVersion(kiambu, false, null, true)).toEqual({ versionId: 'ver_2', bagId: 'bag_1', title: 'Kiambu AA v2' });
+  });
+
+  it('is none while the machine is away (D42), the open bag is loading or failed (D55), or nothing is tagged', () => {
+    expect(machineVersion(kiambu, true, 'thisBag', false)).toBeNull();
+    expect(machineVersion(kiambu, true, 'loading', true)).toBeNull();
+    expect(machineVersion(kiambu, true, 'notConfirmed', true)).toBeNull();
+    expect(machineVersion({ ...kiambu, versionId: null }, false, null, true)).toBeNull();
+    expect(machineVersion(null, false, null, true)).toBeNull();
+  });
+
+  it('matches a version by id and title (D41)', () => {
+    const onMachine = machineVersion(kiambu, false, null, true);
+    expect(isOnMachine(onMachine, { id: 'ver_2', title: 'Kiambu AA v2' })).toBe(true);
+    expect(isOnMachine(onMachine, { id: 'ver_2', title: 'Renamed v2' })).toBe(false);
+    expect(isOnMachine(onMachine, { id: 'ver_3', title: 'Kiambu AA v2' })).toBe(false);
+    expect(isOnMachine(null, { id: 'ver_2', title: 'Kiambu AA v2' })).toBe(false);
   });
 });

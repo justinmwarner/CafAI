@@ -136,7 +136,7 @@ test('the Shot tab has the big graph, and the top bar the machine row as named i
   await goTo(page, 'shot');
   await expect(page.getByTestId(TID.shotView)).toBeVisible();
   await expect(page.getByTestId(TID.liveGraph)).toBeInViewport({ ratio: 1 });
-  // The full graph, with its four readouts.
+  // The full graph, with its five readouts.
   await expect(page.getByRole('list', { name: 'Shot readouts' })).toBeVisible();
   // The four starts as icons, each named for screen readers and a full touch target; no Stop while nothing runs.
   for (const [name, id] of [

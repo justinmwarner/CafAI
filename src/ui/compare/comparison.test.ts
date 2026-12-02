@@ -11,6 +11,7 @@ import {
   newestShotId,
   PREVIOUS_SHOT,
   pourCurve,
+  ranOn,
   sameTarget,
   shotCardOf,
   underThem,
@@ -133,8 +134,16 @@ describe('the words for the shot under', () => {
     expect(describeShot(previous, sampleSummary({ peakPressureBar: null }))).toBe('Previous shot: 27.8 s.');
   });
 
-  it("gives the Shot view's key its time and yield, without a yield it does not have", () => {
-    expect(keyFacts(sampleSummary())).toBe('27.8 s · 36.4 g');
-    expect(keyFacts(sampleSummary({ yieldG: null }))).toBe('27.8 s');
+  it("gives the Shot view's key the version the shot ran on, its time and yield, without a yield it does not have", () => {
+    expect(keyFacts(sampleSummary())).toBe('v1 · 27.8 s · 36.4 g');
+    expect(keyFacts(sampleSummary({ yieldG: null }))).toBe('v1 · 27.8 s');
+  });
+
+  it('names the profile a shot ran on: the version of a CafAI title, the whole title of another, nothing when none', () => {
+    expect(ranOn(sampleSummary({ profileTitle: 'Kiambu AA v12' }))).toBe('v12');
+    expect(ranOn(sampleSummary({ profileTitle: 'Blooming Espresso' }))).toBe('Blooming Espresso');
+    expect(ranOn(sampleSummary({ profileTitle: null }))).toBeNull();
+    expect(ranOn(sampleSummary({ profileTitle: '  ' }))).toBeNull();
+    expect(keyFacts(sampleSummary({ profileTitle: null }))).toBe('27.8 s · 36.4 g');
   });
 });

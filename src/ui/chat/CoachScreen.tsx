@@ -23,11 +23,13 @@ import { useClockFormat, useCoach, useServices, useTelemetry } from '../../app/s
 import { isShotRunning } from '../../api/workflow.ts';
 import { shotTraceFor } from '../machine/shotTrace.ts';
 import { StatsCard } from '../machine/StatsCard.tsx';
+import { useSharedLoadedProfile } from '../machine/LoadedProfileContext.tsx';
 import { navigate } from '../router.ts';
 import { coachErrorFor, useCoachRunsOnComputer } from '../settings/coachSourceView.ts';
 import { useLayout } from '../shell/layout.ts';
 import { TID } from '../testIds.ts';
 import { templateName } from '../history/historyModel.ts';
+import { TitleWithVersion } from '../TitleWithVersion.tsx';
 import { ChatSurface } from './ChatSurface.tsx';
 import type { ClockFormat } from '../clock.ts';
 import { composerDraftsFor } from './composerDrafts.ts';
@@ -516,13 +518,7 @@ const versionFitSx = { flex: '0 9999 auto', minWidth: 32 } as const;
  * picker) is only read out, not shown twice.
  */
 function VersionText({ version, bagName }: { version: ProfileVersion | null; bagName: string }) {
-  if (!version) {
-    return (
-      <Typography data-testid={TID.activeVersion} variant="body2" component="span" noWrap sx={{ ...versionFitSx, color: 'text.secondary' }}>
-        No profile yet
-      </Typography>
-    );
-  }
+  if (!version) return <NoVersionText />;
   const suffix = `v${version.version}`;
   const repeatsBag = version.title === `${bagName} ${suffix}`;
   return (
@@ -541,7 +537,7 @@ function VersionText({ version, bagName }: { version: ProfileVersion | null; bag
             <span>{suffix}</span>
           </>
         ) : (
-          <VersionLabel title={version.title} version={version.version} />
+          <TitleWithVersion title={version.title} />
         )}
       </Box>
       {/* Kept white space: as a flex item the span would drop the space before the dot. */}
@@ -553,19 +549,38 @@ function VersionText({ version, bagName }: { version: ProfileVersion | null; bag
   );
 }
 
-/** "<long bag name>… v12": the name may shorten, the version never does. */
-function VersionLabel({ title, version }: { title: string; version: number }) {
-  const suffix = ` v${version}`;
-  const name = title.endsWith(suffix) ? title.slice(0, -suffix.length) : title;
+/**
+ * A new bag before its first version: "No profile yet", and under it which
+ * profile the machine still holds ("Kiambu AA v4 is still on the machine"),
+ * so the last bag's recipe is seen to be safe. Only while the machine is
+ * connected (D42); outside the shell (no shared reading) the first line alone.
+ */
+function NoVersionText() {
+  const title = useSharedLoadedProfile()?.title?.trim() || null;
+  const connected = useTelemetry((s) => s.machineConnected);
+  const still = connected ? title : null;
   return (
-    <Box component="span" sx={{ display: 'flex', minWidth: 0 }}>
-      <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {name}
-      </Box>
-      {name !== title ? (
-        <Box component="span" sx={{ flexShrink: 0, whiteSpace: 'pre' }}>
-          {suffix}
-        </Box>
+    <Box component="span" sx={{ ...versionFitSx, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <Typography data-testid={TID.activeVersion} variant="body2" component="span" noWrap sx={{ color: 'text.secondary' }}>
+        No profile yet
+      </Typography>
+      {still ? (
+        <Typography
+          data-testid={TID.stillOnMachine}
+          variant="caption"
+          component="span"
+          color="text.secondary"
+          title={`${still} is still on the machine`}
+          sx={{ display: 'flex', minWidth: 0, whiteSpace: 'nowrap', lineHeight: 1.35 }}
+        >
+          {/* The name is what matters: the words after it give way first, then the name, never its version. */}
+          <Box component="span" sx={{ color: 'text.primary', fontWeight: 650, display: 'flex', minWidth: 32, flexShrink: 1 }}>
+            <TitleWithVersion title={still} />
+          </Box>
+          <Box component="span" sx={{ flexShrink: 9999, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'pre' }}>
+            {' is still on the machine'}
+          </Box>
+        </Typography>
       ) : null}
     </Box>
   );

@@ -32,6 +32,16 @@ export type ShotData = [number[], ...(number | null)[][]];
 
 export type ShotValues = Record<SeriesKey, number | null>;
 
+/**
+ * The brew temperature, °C: Decaid's mixTemperature, the water as it enters
+ * the coffee, and the profile's target for it. Shown, not plotted.
+ */
+export interface BrewTemperature {
+  mixC: number | null;
+  /** Null when the machine sends none, or 0 (no target); meaningless in preheat, which is never recorded. */
+  targetC: number | null;
+}
+
 export interface ShotBuffer {
   /** The live arrays; mutated in place, so the same reference stays valid. */
   readonly data: ShotData;
@@ -54,6 +64,12 @@ export interface ShotBuffer {
   /** Seconds of pour: up to the latest plotted sample, and fixed once the pour ends. */
   elapsedS(): number | null;
   latest(): ShotValues | null;
+  /**
+   * The brew temperature of the latest pour frame: once the pour is over, as
+   * it ended, not as the group cools in the stopping frames after it. Null
+   * before the pour.
+   */
+  brewTemperature(): BrewTemperature | null;
 }
 
 const PREHEAT_SUBSTATE = 'preparingForShot';
@@ -102,6 +118,7 @@ export function createShotBuffer(): ShotBuffer {
   let pourEnd: number | null = null;
   let lastTime = Number.NEGATIVE_INFINITY;
   let latest: ShotValues | null = null;
+  let brew: BrewTemperature | null = null;
 
   // Whichever end comes first counts, in whatever order the frames arrive.
   function stopClock(time: number): boolean {
@@ -142,6 +159,11 @@ export function createShotBuffer(): ShotBuffer {
       xs.push(time - start);
       SERIES_KEYS.forEach((key, index) => columns[index]!.push(values[key]));
       latest = values;
+      // The pour's frames only: the temperature stays as the pour ended.
+      const pouring = pourEnd === null && !(typeof substate === 'string' && POUR_OVER_SUBSTATES.has(substate));
+      if (pouring) {
+        brew = { mixC: finiteOrNull(sample.machine?.mixTemperature), targetC: activeTarget(sample.machine?.targetMixTemperature) };
+      }
       // The machine says the pour is over: it ended on the frame before (none: it never ran).
       if (typeof substate === 'string' && POUR_OVER_SUBSTATES.has(substate)) stopClock(previous >= start ? previous : time);
       return true;
@@ -164,10 +186,12 @@ export function createShotBuffer(): ShotBuffer {
       pourEnd = null;
       lastTime = Number.NEGATIVE_INFINITY;
       latest = null;
+      brew = null;
     },
     pourStartS: () => pourStart,
     pourEndS: () => pourEnd,
     elapsedS: () => (pourStart === null ? null : (pourEnd ?? lastTime) - pourStart),
     latest: () => latest,
+    brewTemperature: () => brew,
   };
 }

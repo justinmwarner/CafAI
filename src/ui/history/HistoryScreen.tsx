@@ -38,7 +38,9 @@ import {
 } from '../chat/format.ts';
 import { VisualizerLink } from '../chat/parts/ShotCard.tsx';
 import { exportHeldSx, useExportData } from '../data/ExportData.tsx';
-import { groupHistory, outcomeLabel, templateName, versionStatusLabel } from './historyModel.ts';
+import { useSharedLoadedProfile } from '../machine/LoadedProfileContext.tsx';
+import { isOnMachine } from '../machine/loadedProfileModel.ts';
+import { groupHistory, outcomeLabel, templateName, versionChip } from './historyModel.ts';
 
 export interface HistoryScreenProps {
   /** From the route: null on #/history (the bag list), the id on #/history/<bagId>. */
@@ -122,8 +124,6 @@ function BagList({ bags, shotCounts, onSelect }: { bags: Bag[]; shotCounts: Map<
 // ---------------------------------------------------------------------------
 // One bag
 // ---------------------------------------------------------------------------
-
-const STATUS_COLOR = { active: 'success', superseded: 'default', undone: 'warning' } as const;
 
 /** A change's words with their temperatures in the barista's unit (D176): kept as written, read in °C or °F. */
 function useWords(): (text: string) => string {
@@ -236,18 +236,22 @@ function IterationRow({ record }: { record: IterationRecord }) {
 function VersionCard({ version, iterations }: { version: ProfileVersion; iterations: IterationRecord[] }) {
   const words = useWords();
   const clock = useClockFormat();
+  // The machine's version, from the shell's one workflow read; outside the shell none is known.
+  const onMachine = isOnMachine(useSharedLoadedProfile()?.onMachine ?? null, version);
+  const chip = versionChip(version.status, onMachine);
   return (
     <Paper
       variant="outlined"
       data-testid={TID.historyVersion(version.version)}
       data-status={version.status}
+      data-on-machine={onMachine ? 'true' : undefined}
       sx={{
         p: 1.5,
         bgcolor: 'background.paper',
         // An undone version reads as set aside: the muted ink throughout (its
         // chip keeps the warning colour), never faded, so it still reads at AA.
         color: version.status === 'undone' ? 'text.secondary' : 'text.primary',
-        borderColor: version.status === 'active' ? 'success.main' : 'divider',
+        borderColor: chip.color === 'success' ? 'success.main' : 'divider',
       }}
     >
       <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
@@ -256,9 +260,9 @@ function VersionCard({ version, iterations }: { version: ProfileVersion; iterati
         </Typography>
         <Chip
           size="small"
-          label={versionStatusLabel(version.status)}
-          color={STATUS_COLOR[version.status]}
-          variant={version.status === 'active' ? 'filled' : 'outlined'}
+          label={chip.label}
+          color={chip.color}
+          variant={chip.variant}
           sx={{ minHeight: 0 }}
         />
         <Box sx={{ flex: 1 }} />

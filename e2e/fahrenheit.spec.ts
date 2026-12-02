@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { CafaiMockWindow } from '../mock/browser.ts';
 import { TID } from '../src/ui/testIds.ts';
-import { goTo, machineRow, openApp, openSettingsGroup, pullShot, recordRequests, saveApiKey, sendChat, statsCard } from './helpers.ts';
+import { goTo, machineRow, openApp, openSettingsGroup, pullShot, pullShotOnMachine, recordRequests, saveApiKey, sendChat, statsCard } from './helpers.ts';
 
 /**
  * °F (D171-D177), on the tablets and the phones: Settings > Display >
@@ -144,6 +144,29 @@ test('the coach in °F: its prompt asks for °F, its change and the change card 
   await expect(v2).toContainText('Raise brew temperature by 1.0 °C');
   await expect(v2).toContainText('92.0 °C');
   await expect(v2).not.toContainText('°F');
+});
+
+test('the Shot screen reads the brew temperature in °F while a shot pulls, with its target, and after it', async ({ page }) => {
+  // The scripted shot at real speed, so it is surely still pulling while the readout is read.
+  await openApp(page, '#/', 1);
+  await choose(page, 'fahrenheit');
+  await pullShotOnMachine(page);
+  const view = page.getByTestId(TID.shotView);
+  await expect(view.getByRole('heading', { name: 'Live shot' })).toBeVisible();
+  const temperature = view.getByTestId(TID.shotTemperature);
+  await expect(temperature).toHaveText(/^\d{3}\.\d °F$/);
+  const readout = view.getByRole('listitem').filter({ has: page.getByTestId(TID.shotTemperature) });
+  await expect(readout).toContainText(/target \d{3}(\.\d)?/);
+  await expect(readout).toContainText('degrees Fahrenheit');
+  await expect(view.getByRole('heading', { name: 'Live shot' })).toBeVisible();
+  await expect(view).not.toContainText('°C');
+  await page.evaluate(() => (window as CafaiMockWindow).__CAFAI_MOCK__?.setSpeed(25));
+  // With no bag the view goes back by itself once the shot is over; the Shot screen still has it.
+  await expect(machineRow(page).getByTestId(TID.espressoButton)).toBeVisible({ timeout: 60_000 });
+  await goTo(page, 'shot');
+  await expect(view.getByRole('heading', { name: 'Last shot' })).toBeVisible({ timeout: 30_000 });
+  await expect(temperature).toHaveText(/^\d{3}\.\d °F$/);
+  await expect(view).not.toContainText('°C');
 });
 
 test("a drink's view reads its temperature in °F, and its settings too", async ({ page }) => {

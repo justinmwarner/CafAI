@@ -75,12 +75,12 @@ describe('ShotView', () => {
     expect(screen.queryByTestId(TID.coachNote)).not.toBeInTheDocument();
   });
 
-  it("on a tablet, spans the pane up to a width still read at a glance: the step beside the caption, four readouts in a row", () => {
+  it("on a tablet, spans the pane up to a width still read at a glance: the step beside the caption, five readouts in a row", () => {
     viewSize(962, 546);
     renderWithServices(<ShotView awaitingOutcome={false} />);
     expect(style(screen.getByTestId(TID.shotView)).maxWidth).toBe('960px');
     expect(style(header()).gridTemplateAreas).toBe('"caption step timer"');
-    expect(style(readouts()).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    expect(style(readouts()).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr)');
     expect(style(screen.getByTestId(TID.shotTimer)).fontSize).toBe('46px');
     expect(style(plot()).minHeight).toBe('120px');
   });
@@ -95,11 +95,11 @@ describe('ShotView', () => {
     expect(style(plot()).minHeight).toBe('120px');
   });
 
-  it('on a phone on its side, keeps four readouts in a row and takes the smaller sizes, so the plot keeps its room', () => {
+  it('on a phone on its side, keeps five readouts in a row and takes the smaller sizes, so the plot keeps its room', () => {
     viewSize(764, 338);
     renderWithServices(<ShotView awaitingOutcome={false} />);
     expect(style(header()).gridTemplateAreas).toBe('"caption step timer"');
-    expect(style(readouts()).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    expect(style(readouts()).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr)');
     expect(style(screen.getByTestId(TID.shotTimer)).fontSize).toBe('34px');
     expect(style(plot()).minHeight).toBe('120px');
   });
@@ -115,7 +115,7 @@ describe('ShotView', () => {
     width = 764;
     height = 338;
     act(() => void window.dispatchEvent(new Event('resize')));
-    expect(style(readouts()).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    expect(style(readouts()).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr)');
   });
 });
 
@@ -123,7 +123,7 @@ describe('ShotView', () => {
 const BLOOMING_STEPS = ['preinfusion', 'pause', 'ramp', 'pour'];
 
 function reading(stepNames: readonly string[] | null = BLOOMING_STEPS): LoadedProfileState {
-  return { title: 'Blooming Espresso', mark: 'thisBag', stepNames, targetYieldG: 36 };
+  return { title: 'Blooming Espresso', mark: 'thisBag', stepNames, targetYieldG: 36, onMachine: null };
 }
 
 /** The machine in `state`, running step `frame` (0-based). */

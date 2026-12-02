@@ -5770,3 +5770,66 @@ From an exploratory QA run on 0.1.7.
   mock coach proposes the declined change again, as it was, for "after
   all", "go ahead", "changed my mind" or "apply it" (its rule 3e), and its
   reply to Not now mentions asking again.
+
+### Which bag and version is on the machine, and the brew temperature on the Shot screen (2026-12-02)
+
+- **D-QAH-1. The Shot screen names the profile on the machine, and its
+  previous shot the version it ran on.** The coach's header and the stats
+  card said which version was on the machine; the screen the barista
+  watches while a shot runs said only "Live shot" or "Last shot". Now its
+  heading is "Live shot · Kiambu AA v4" (and "Shot graph · …", "Last
+  shot · …"): the title of the profile in Decaid's workflow, from the
+  shell's one read (the same as the stats card's Profile line), so a
+  profile another app loaded is named as it is, whole. It is in every
+  phase, so the heading row is the same before, during and after a run
+  (D291). The caption and the profile take at most 60% of the row
+  (`fit-content(60%)`), leaving the running step its room beside them; the
+  name gives way with an ellipsis, never its version (`TitleWithVersion.tsx`,
+  shared with the coach's header). The key for the shot under it reads
+  "Previous shot · v3 · 28.1 s · 36.2 g": the version that shot ran on, from
+  its summary's profile title, or another profile's whole title; nothing
+  for a shot that recorded none. Why: "which version am I on?" is asked at
+  the machine, and the answer was a screen away.
+- **D-QAH-2. A new bag before its first version says which profile is still
+  on the machine.** "No profile yet" was about the new bag, and nothing said
+  that the last bag's recipe was untouched. Under it, in caption, "Kiambu AA
+  v4 is still on the machine", while the machine is connected (D42: never
+  "on the machine" while it is away), and only inside the shell, which has
+  the workflow read. The header keeps its 64 px: the two lines fit it. On an
+  upright phone the words after the name give way first ("Kiambu AA v4 is
+  still on the m…"), then the name, never its version; the whole sentence is
+  its tooltip and what a screen reader hears.
+- **D-QAH-3. In History, Active is the one version on the machine.** Each
+  bag keeps a version in use, and each read "Active" in green, so two bags
+  were Active at once while the machine held one recipe. Now the green,
+  filled Active chip and the card's success border go only on the version
+  the machine holds; any other bag's version in use reads "Current",
+  outlined in the default colour, as Superseded is. The version on the
+  machine is the workflow's CafAI tag, matched by version id and title
+  (D41), while the machine is connected (D42), and for the open bag only
+  once its mark is "This bag" (D55): never while it loads or after a load
+  that failed (`machineVersion`, `isOnMachine`). A superseded or undone
+  version the machine still holds keeps its own word. Outside the shell
+  nothing is known of the machine, so nothing is Active. The alternative,
+  a separate "On the machine" marker beside an unchanged Active, kept two
+  greens that read alike.
+- **D-QAH-4. The Shot screen shows the brew temperature, as a readout, not
+  a line.** A fifth readout, **Temperature**: Decaid's `mixTemperature`, the
+  water as it enters the coffee, with " target 93" at half size after it
+  (`targetMixTemperature`; none when the machine sends 0), in the unit the
+  barista chose (D171-D174), said as "92.8 degrees Celsius, target 93". The
+  value has one decimal, as the stats card's Group has; the target is whole
+  degrees, as the weight's "of 36" is whole grams, so "201.8 °F target 199"
+  fits a phone on its side. Its column is 1.3 times the others' when the
+  five are in a row; on an upright phone it takes a third row alone. The
+  preheat (`preparingForShot`, where the target means nothing) is never
+  recorded, so it is blank until the pour; after the pour it keeps the
+  pour's last frame, not the stopping frames as the group cools, so Last
+  shot says what the shot was brewed at. Not on the plot: its axes are bar
+  and ml/s on the left and grams on the right, a third axis in degrees
+  would take a phone's plot width for a line that barely moves, and
+  Decent's divide-by-ten trick does not work in °F. So it has no swatch,
+  as a drink's readouts without a line have none. The chat's shot cards
+  and History are as they were: a shot's summary keeps the group
+  temperature, for the coach, and this readout comes from the app's
+  recording of the shot, so Last shot has it until the page reloads.

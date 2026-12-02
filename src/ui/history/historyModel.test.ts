@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IterationRecord, ProfileVersion } from '../../storage/types.ts';
-import { groupHistory, outcomeLabel, templateName, versionStatusLabel } from './historyModel.ts';
+import { groupHistory, outcomeLabel, templateName, versionChip, versionStatusLabel } from './historyModel.ts';
 
 function version(n: number, id = `v${n}`): ProfileVersion {
   return {
@@ -85,5 +85,14 @@ describe('labels', () => {
     expect(outcomeLabel('declined')).toBe('Change declined');
     expect(outcomeLabel('undone')).toBe('Change undone');
     expect(outcomeLabel('kept')).toBe('Kept as is');
+  });
+
+  it('keeps the green Active chip for the version on the machine; another bag in use reads Current', () => {
+    expect(versionChip('active', true)).toEqual({ label: 'Active', color: 'success', variant: 'filled' });
+    expect(versionChip('active', false)).toEqual({ label: 'Current', color: 'default', variant: 'outlined' });
+    expect(versionChip('superseded', false)).toEqual({ label: 'Superseded', color: 'default', variant: 'outlined' });
+    expect(versionChip('undone', false)).toEqual({ label: 'Undone', color: 'warning', variant: 'outlined' });
+    // A version set aside keeps its word even if the machine still holds it.
+    expect(versionChip('superseded', true).label).toBe('Superseded');
   });
 });
