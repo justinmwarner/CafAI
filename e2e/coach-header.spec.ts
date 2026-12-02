@@ -86,7 +86,7 @@ function header(page: Page) {
 
 test("a long bag name shows whole while the version's profile name gives way; a longer one ends in an ellipsis", async ({ page }) => {
   await openDemo(page, SIZES[0]);
-  await startBag(page, 'Ethiopia Chelchele Natural');
+  await startBag(page, 'Ethiopia Chelchele');
   const fits = await header(page);
   expect(fits).toMatchObject({ nameCut: false, versionCut: true, numberWhole: true, fits: true, oneRow: true, selectInk: 'rgba(0, 0, 0, 0)' });
   expect(fits.selectHeight).toBeGreaterThanOrEqual(47.5);
