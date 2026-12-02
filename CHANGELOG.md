@@ -35,6 +35,9 @@ workflow checks against it. Settings > About shows the version you run.
   so Tab is Stop; before, it was the third Tab stop, after Next step.
 ### The coach's chat
 
+- **The way back to the latest message no longer covers the chat.** The
+  floating arrow sat on a card's words or a field on a phone; it is now
+  "Latest" (or "2 new") in the row above the message box.
 - **An unsent message is still there** after a visit to Settings, History or
   Care, and each bag keeps its own.
 - **A long bag name ends in an ellipsis** beside the coach instead of being

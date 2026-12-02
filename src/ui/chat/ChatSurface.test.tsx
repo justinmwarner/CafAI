@@ -679,6 +679,63 @@ describe('ChatSurface: the stats card and the Stats prompt', () => {
   });
 });
 
+describe('ChatSurface: back to the latest message (D-QAC-4)', () => {
+  /** jsdom lays nothing out: a 300 px view over 1000 px of thread, scrolled to `top`. */
+  function scrolledTo(top: number): HTMLElement {
+    const scroller = screen.getByTestId(TID.chat).querySelector<HTMLElement>('.MuiChatMessageList-scroller')!;
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, get: () => 1000 });
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => 300 });
+    // From the end, as a reader scrolls up.
+    Object.defineProperty(scroller, 'scrollTop', { configurable: true, writable: true, value: 700 });
+    fireEvent.scroll(scroller);
+    scroller.scrollTop = top;
+    scroller.scrollTo = ((options: ScrollToOptions) => {
+      scroller.scrollTop = Math.min(700, options.top ?? 0);
+      fireEvent.scroll(scroller);
+    }) as typeof scroller.scrollTo;
+    fireEvent.scroll(scroller);
+    return scroller;
+  }
+
+  it('is in the prompt row, never over the thread, in a place kept for it whether it shows or not', () => {
+    const messages = conversation('options');
+    renderSurface({ messages, onStats: vi.fn() });
+    const thread = screen.getByRole('log', { name: 'Conversation with the coach' });
+    const slot = screen.getByTestId(TID.latestCueSlot);
+    expect(slot.parentElement).toBe(screen.getByTestId(TID.statsPrompt).parentElement);
+    expect(screen.queryByTestId(TID.latestCue)).toBeNull();
+
+    scrolledTo(100);
+    const cue = screen.getByTestId(TID.latestCue);
+    expect(slot).toContainElement(cue);
+    expect(thread.contains(cue)).toBe(false);
+    expect(cue).toHaveAccessibleName('Go to the latest message');
+    expect(cue).toHaveTextContent('Latest');
+    // x-chat's own arrow, which lay over the thread, is gone.
+    expect(document.querySelector('.MuiChatScrollToBottomAffordance-root')).toBeNull();
+  });
+
+  it('counts what arrived below the view, and goes there when tapped', async () => {
+    const messages = conversation('options');
+    const { rerender } = renderSurface({ messages, onStats: vi.fn() });
+    const scroller = scrolledTo(100);
+    rerender({ messages: [...messages, textMessage('new-1', 'assistant', 'One more thing.')], onStats: vi.fn() });
+    const cue = screen.getByTestId(TID.latestCue);
+    expect(cue).toHaveTextContent('1 new');
+    expect(cue).toHaveAccessibleName('Go to the latest message, 1 new');
+
+    await userEvent.click(cue);
+    expect(scroller.scrollTop).toBe(700);
+    expect(screen.queryByTestId(TID.latestCue)).toBeNull();
+  });
+
+  it('is there without a Stats prompt too', () => {
+    renderSurface({ messages: conversation('options') });
+    scrolledTo(100);
+    expect(screen.getByTestId(TID.latestCue)).toBeInTheDocument();
+  });
+});
+
 describe('ChatSurface: a long wait for the coach (D281, D282)', () => {
   /** The row's clock: its counter's ticks and the time; x-chat's own timers run as ever. Set before the row mounts. */
   const fakeClock = () => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });

@@ -31,10 +31,13 @@ import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded';
 import SpeedRounded from '@mui/icons-material/SpeedRounded';
+import { createPortal } from 'react-dom';
 import { ChatBox, type ChatBoxFeatures, type ChatBoxSlotProps, type ChatBoxSlots } from '@mui/x-chat';
 import {
   useChatComposer,
+  useMessageListContext,
   type ChatAdapter,
   type ChatLocaleText,
   type ChatMessage,
@@ -514,6 +517,59 @@ function authorKey(message: ChatMessage): string {
 // The prompt row
 // ---------------------------------------------------------------------------
 
+/**
+ * Under this width the prompt row is short of room: Need help? reads Help,
+ * and the way back to the latest message is its arrow and count alone, so
+ * the row keeps to one line on a phone held upright (D-QAC-4).
+ */
+const NARROW_PROMPTS_PX = 480;
+
+/** The place kept in the prompt row for the way back to the latest message, as wide as it gets. */
+const cueSlotSx = (narrow: boolean) =>
+  ({ order: 1, flexShrink: 0, ml: 'auto', width: narrow ? 48 : 104, height: 40, display: 'flex', justifyContent: 'flex-end' }) as const;
+
+const cueChipSx = {
+  ...promptChipSx,
+  maxWidth: '100%',
+  '& .MuiChip-icon': { color: 'primary.main', fontSize: 18, ml: '10px' },
+  // Just the arrow, or the arrow and a count: centred in its 48 px.
+  '&.cafai-narrow': { minWidth: 48, justifyContent: 'center' },
+  '&.cafai-narrow .MuiChip-icon': { mx: 0 },
+  '&.cafai-narrow .MuiChip-label': { pl: '2px', pr: 0 },
+  '&.cafai-narrow .MuiChip-label:empty': { display: 'none' },
+} as const;
+
+/** Where PromptRow keeps the cue's place, for LatestCue to draw into from inside x-chat's thread. */
+const CueSlotContext = createContext<{ slot: HTMLElement | null; setSlot(element: HTMLElement | null): void } | null>(null);
+
+/**
+ * Back to the latest message (D-QAC-4), in x-chat's scrollToBottom slot so
+ * it reads x-chat's own "at the bottom" and its count of what arrived below
+ * the view, but drawn into the prompt row: x-chat's arrow floated over the
+ * thread, on a card's words or a field on a phone. Its place there is kept
+ * whether it shows or not, so the thread never changes size with it.
+ */
+function LatestCue() {
+  const slot = useContext(CueSlotContext)?.slot ?? null;
+  const { isAtBottom, unseenMessageCount: count, scrollToBottom } = useMessageListContext();
+  const narrow = useLayout().width < NARROW_PROMPTS_PX;
+  if (isAtBottom || slot === null) return null;
+  const label = narrow ? (count > 0 ? (count > 9 ? '9+' : String(count)) : '') : count > 0 ? `${count} new` : 'Latest';
+  return createPortal(
+    <Chip
+      variant="outlined"
+      icon={<ArrowDownwardRounded />}
+      label={label}
+      aria-label={count > 0 ? `Go to the latest message, ${count} new` : 'Go to the latest message'}
+      data-testid={TID.latestCue}
+      className={narrow ? 'cafai-narrow' : undefined}
+      onClick={() => scrollToBottom()}
+      sx={cueChipSx}
+    />,
+    slot,
+  );
+}
+
 /** The Stats chip as drawn: a prompt chip (promptChip.ts) with the accent icon, one of the few marks of CafAI itself. */
 const statsChipSx = { ...promptChipSx, '& .MuiChip-icon': { color: 'primary.main', fontSize: 18, ml: '10px' } } as const;
 
@@ -544,11 +600,15 @@ const shortPromptRowSx = { ...promptRowSx, flexShrink: 1, minHeight: 0, overflow
  * posts the stats card at the end of the thread; a taste word goes into the
  * draft. Nothing is sent, and the composer's draft is never lost. Usage
  * sharing's card or notice (D212) leads the row, on a line of its own,
- * once no coach turn or shot runs.
+ * once no coach turn or shot runs. At its end, the way back to the latest
+ * message while the thread is scrolled up (LatestCue).
  */
 function PromptRow() {
   const { actions, busy, hasStats, tasteOpen } = usePartsContext();
-  const short = useLayout().nav === 'rail';
+  const layout = useLayout();
+  const short = layout.nav === 'rail';
+  const narrow = layout.width < NARROW_PROMPTS_PX;
+  const setSlot = useContext(CueSlotContext)?.setSlot;
   return (
     <Box sx={short ? shortPromptRowSx : promptRowSx}>
       <UsagePrompt busy={busy} />
@@ -562,15 +622,16 @@ function PromptRow() {
           sx={statsChipSx}
         />
       ) : null}
-      {tasteOpen ? <TasteRow /> : null}
+      {tasteOpen ? <TasteRow narrow={narrow} /> : null}
+      <Box ref={setSlot} data-testid={TID.latestCueSlot} sx={cueSlotSx(narrow)} />
     </Box>
   );
 }
 
 /** The taste prompts with x-chat's draft: mounted only while the taste question is open, so only then does a keystroke reach it. */
-function TasteRow() {
+function TasteRow({ narrow }: { narrow: boolean }) {
   const composer = useChatComposer();
-  return <TastePrompts draft={composer.value} onDraft={composer.setValue} />;
+  return <TastePrompts draft={composer.value} onDraft={composer.setValue} narrow={narrow} />;
 }
 
 /**
@@ -609,6 +670,7 @@ const FEATURES: ChatBoxFeatures = {
   helperText: false,
   // x-chat's slot between the thread and the composer, for the prompt row (SLOTS).
   suggestions: true,
+  // Drawn by LatestCue, into the prompt row (D-QAC-4).
   scrollToBottom: true,
   // ChatSurface follows new content itself (followNewest.ts): x-chat's
   // buffer-based follow lets go when a tall card lands on a 602 px screen.
@@ -678,6 +740,7 @@ const SLOTS: ChatBoxSlots = {
   messageActions: null,
   // Our own row in the suggestions slot: x-chat's chips would only fill the composer.
   suggestions: PromptRow,
+  scrollToBottom: LatestCue,
   // x-chat moves its suggestions to the middle of an empty thread unless it has an empty state to show there.
   emptyState: EmptyThread,
 };
@@ -737,6 +800,9 @@ export function ChatSurface(props: ChatSurfaceProps) {
 
   // Read once, as x-chat does: DraftKeeper has it from there.
   const [firstDraft] = useState(() => (drafts && bagId !== null ? drafts.get(bagId) : ''));
+
+  const [cueSlot, setCueSlot] = useState<HTMLElement | null>(null);
+  const cueSlotContext = useMemo(() => ({ slot: cueSlot, setSlot: setCueSlot }), [cueSlot]);
 
   const followNextRef = useRef(false);
   // Counts the taps on Stats, so each one brings the card into view (below).
@@ -885,6 +951,7 @@ export function ChatSurface(props: ChatSurfaceProps) {
 
   return (
     <PartsContext.Provider value={partsContext}>
+      <CueSlotContext.Provider value={cueSlotContext}>
       {/* Every word and picture in the chat stays out of Clarity's recordings (D214). */}
       <Box ref={rootRef} data-testid={TID.chat} data-busy={busy || undefined} {...MASK} sx={chatSx}>
         <ChatBox
@@ -894,7 +961,8 @@ export function ChatSurface(props: ChatSurfaceProps) {
           features={FEATURES}
           slots={SLOTS}
           slotProps={slotProps}
-          suggestions={tasteOpen ? PROMPTS_WITH_TASTE : hasStats ? PROMPTS : undefined}
+          // Always some: the row holds the way back to the latest message too.
+          suggestions={tasteOpen ? PROMPTS_WITH_TASTE : PROMPTS}
           localeText={LOCALE_TEXT}
           initialComposerValue={firstDraft}
           sx={{ height: '100%', bgcolor: 'transparent' }}
@@ -902,6 +970,7 @@ export function ChatSurface(props: ChatSurfaceProps) {
           {drafts && bagId !== null ? <DraftKeeper drafts={drafts} bagId={bagId} /> : null}
         </ChatBox>
       </Box>
+      </CueSlotContext.Provider>
     </PartsContext.Provider>
   );
 }

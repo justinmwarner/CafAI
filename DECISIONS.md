@@ -5650,3 +5650,20 @@ QA-0015).
   - Undo changes the bag's profile, not its words, and leaves the draft. The
     app has no way to delete a bag; one that left the list (a restored
     backup) leaves a draft nothing shows, until the reload.
+
+- **D-QAC-4. The way back to the latest message is in the prompt row.**
+  x-chat's round arrow floated over the bottom of the thread, centred. On a
+  phone on its side the thread is about 155 px tall, so it sat on a change
+  card's last line above Confirm, on a button or on the Machine card's
+  readings, and on an upright phone over a form field. Parked at the side,
+  it still covered a full-width thread on a phone. Hidden on short screens,
+  it took its count with it.
+  - It moved to the row of prompts above the composer (Stats, Taste words,
+    Need help?), at its end, where a thumb reaches it: "Latest", or "2 new"
+    when messages arrived below the view. It is x-chat's own (its slot, its
+    "at the bottom" and its count), drawn into the row.
+  - Its place there is kept whether it shows or not, so neither the thread
+    nor the prompts move as it comes and goes.
+  - Narrower than 480 px (a phone held upright) the row has no room to
+    spare. There it is the arrow and the count alone, 48 px, and Need help?
+    reads Help (still named "Need help?"), so the row keeps to one line.
