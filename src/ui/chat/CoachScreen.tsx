@@ -147,13 +147,13 @@ const pickerSelectSx = {
  * The bag on screen and the list to change it: a native select, so a tablet
  * opens its own picker. Closed, a native select cuts a long name mid-letter
  * whatever its text-overflow says, so the name is a label under it, which
- * ends in an ellipsis (D-QAC-2). The label also sets the width: the name's
+ * ends in an ellipsis (D295). The label also sets the width: the name's
  * own, at most 320 px, not that of the longest name in the list.
  */
 function BagPicker({ bags, activeBag, disabled }: { bags: Bag[]; activeBag: Bag | null; disabled: boolean }) {
   const { coach } = useServices();
   const labels = bagLabels(bags, useClockFormat());
-  // Not :focus-visible, which a select matches after a tap too (D-QAC-1).
+  // Not :focus-visible, which a select matches after a tap too (D294).
   const [ring, setRing] = useState(false);
   const updateRing = () => setRing(isKeyboardSession());
   return (
@@ -388,7 +388,7 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
   const stats = useMemo(() => statsCardFor(coach), [coach]);
   const statsAt = useSyncExternalStore(stats.subscribe, stats.getSnapshot);
   const bagId = activeBag?.id ?? null;
-  // Kept as the card is, so a visit to Settings and back finds what was typed and not sent (D-QAC-3).
+  // Kept as the card is, so a visit to Settings and back finds what was typed and not sent (D296).
   const drafts = useMemo(() => composerDraftsFor(coach), [coach]);
   const newest = newestId(messages);
   // The chat's first showing has the card from its first frame, so x-chat
@@ -456,7 +456,7 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
   }
 
   const showHeader = ready && hasApiKey && (activeBag !== null || listedBags.length > 0);
-  // A control pressed from the keyboard that goes or is held: the focus goes on, not to the page (D-QAC-5).
+  // A control pressed from the keyboard that goes or is held: the focus goes on, not to the page (D298).
   const screenRef = useRef<HTMLDivElement | null>(null);
   useKeyboardPlace(screenRef);
 
@@ -521,7 +521,7 @@ const visuallyHidden = {
   whiteSpace: 'nowrap',
 } as const;
 
-/** The version gives way before the bag's name beside it (D-QAC-2), down to its number: "v12 …". */
+/** The version gives way before the bag's name beside it (D295), down to its number: "v12 …". */
 const versionFitSx = { flex: '0 9999 auto', minWidth: 32 } as const;
 
 /**

@@ -3,7 +3,7 @@ import { TID } from '../src/ui/testIds.ts';
 import { goTo, openApp, pullShot, saveApiKey } from './helpers.ts';
 
 /**
- * The keyboard keeps its place in the chat (D-QAC-5): a control pressed from
+ * The keyboard keeps its place in the chat (D298): a control pressed from
  * the keyboard that turns into text, or is held while the coach works, hands
  * the focus on rather than to the page, with a ring where it went; a tap
  * moves nothing. On a phone on its side, where the dial-in was reported.

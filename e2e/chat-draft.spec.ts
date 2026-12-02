@@ -3,7 +3,7 @@ import { TID } from '../src/ui/testIds.ts';
 import { composerField, goTo } from './helpers.ts';
 
 /**
- * A message typed to the coach and not sent (D-QAC-3): it waits for a trip to
+ * A message typed to the coach and not sent (D296): it waits for a trip to
  * another screen, stays with its own bag, and goes once it is sent.
  */
 

@@ -13,7 +13,7 @@
  * after 0.4 s says "Saving…" under its field (Decaid's queue can hold one for
  * 30 s), and one that fails says why there, with the old value back. So does
  * a typed value CafAI could not read: these go to the machine, so it is never
- * guessed at (D-QAS-2).
+ * guessed at (D288).
  */
 import { useEffect, useId, useState, type KeyboardEvent, type ReactElement } from 'react';
 import Box from '@mui/material/Box';

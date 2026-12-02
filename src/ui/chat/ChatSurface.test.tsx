@@ -679,7 +679,7 @@ describe('ChatSurface: the stats card and the Stats prompt', () => {
   });
 });
 
-describe('ChatSurface: back to the latest message (D-QAC-4)', () => {
+describe('ChatSurface: back to the latest message (D297)', () => {
   /** jsdom lays nothing out: a 300 px view over 1000 px of thread, scrolled to `top`. */
   function scrolledTo(top: number): HTMLElement {
     const scroller = screen.getByTestId(TID.chat).querySelector<HTMLElement>('.MuiChatMessageList-scroller')!;

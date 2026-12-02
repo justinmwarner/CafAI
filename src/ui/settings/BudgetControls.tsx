@@ -9,7 +9,7 @@
  *   whole dollar typed (kept within the range), and none when the field is
  *   cleared or No budget is tapped. From none, Raise starts at $1. What it
  *   cannot read, or could read two ways ("1.000"), changes nothing, and the
- *   line under them says so (D-QAS-1).
+ *   line under them says so (D287).
  * - A meter of the month's spend against it, success, then warning from 80 %,
  *   error at 100 %, with the words beside it ("37 % of $5.00").
  * - Pause the coach at the budget: the switch, held while there is no budget.

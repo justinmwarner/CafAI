@@ -520,7 +520,7 @@ function authorKey(message: ChatMessage): string {
 /**
  * Under this width the prompt row is short of room: Need help? reads Help,
  * and the way back to the latest message is its arrow and count alone, so
- * the row keeps to one line on a phone held upright (D-QAC-4).
+ * the row keeps to one line on a phone held upright (D297).
  */
 const NARROW_PROMPTS_PX = 480;
 
@@ -543,7 +543,7 @@ const cueChipSx = {
 const CueSlotContext = createContext<{ slot: HTMLElement | null; setSlot(element: HTMLElement | null): void } | null>(null);
 
 /**
- * Back to the latest message (D-QAC-4), in x-chat's scrollToBottom slot so
+ * Back to the latest message (D297), in x-chat's scrollToBottom slot so
  * it reads x-chat's own "at the bottom" and its count of what arrived below
  * the view, but drawn into the prompt row: x-chat's arrow floated over the
  * thread, on a card's words or a field on a phone. Its place there is kept
@@ -636,7 +636,7 @@ function TasteRow({ narrow }: { narrow: boolean }) {
 
 /**
  * Keeps the draft outside the chat, which a visit to another screen unmounts
- * (D-QAC-3), and swaps it as another bag's chat opens. The chat's first
+ * (D296), and swaps it as another bag's chat opens. The chat's first
  * draft comes with initialComposerValue; Send empties the composer, so the
  * draft kept goes with it. Alone in re-rendering with each keystroke.
  */
@@ -670,7 +670,7 @@ const FEATURES: ChatBoxFeatures = {
   helperText: false,
   // x-chat's slot between the thread and the composer, for the prompt row (SLOTS).
   suggestions: true,
-  // Drawn by LatestCue, into the prompt row (D-QAC-4).
+  // Drawn by LatestCue, into the prompt row (D297).
   scrollToBottom: true,
   // ChatSurface follows new content itself (followNewest.ts): x-chat's
   // buffer-based follow lets go when a tall card lands on a 602 px screen.

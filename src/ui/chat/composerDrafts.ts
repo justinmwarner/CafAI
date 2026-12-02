@@ -1,5 +1,5 @@
 /**
- * What is typed to the coach and not sent, one draft a bag (D-QAC-3): it
+ * What is typed to the coach and not sent, one draft a bag (D296): it
  * waits here while another screen, or another bag's chat, is up. Screen-only
  * state for this session, as the stats card's place is (statsCard.ts): never
  * stored, never sent to the coach before Send, and a reload starts afresh.

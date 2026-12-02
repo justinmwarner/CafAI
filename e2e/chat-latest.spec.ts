@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { TID } from '../src/ui/testIds.ts';
 
 /**
- * Back to the latest message (D-QAC-4): while the thread is scrolled up, the
+ * Back to the latest message (D297): while the thread is scrolled up, the
  * way back is in the prompt row above the composer, never over the thread,
  * in a place kept for it, so the thread keeps its size as it comes and goes.
  * The demo's chat, in each window the app is drawn for; the spec sets the

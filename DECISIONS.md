@@ -5494,7 +5494,7 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
 
 ### QA fixes in Settings and History (2026-12-01)
 
-- **D-QAS-1. A typed budget that could mean two amounts changes nothing.**
+- **D287. A typed budget that could mean two amounts changes nothing.**
   The monthly budget (D240) took every comma out of what was typed, so the
   "7,5" of a keyboard that offers only a comma became $75, and a "$" or a
   comma alone became no budget at all. `readDollars()`
@@ -5510,7 +5510,7 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   Only an empty field means no budget. Rounding to whole dollars and the
   range stay, so "7,5" is $8. Why: the cap is what warns, and pauses, so a
   guess must never raise or lift it.
-- **D-QAS-2. A drink's stepper reads a decimal comma, sends on Enter, and
+- **D288. A drink's stepper reads a decimal comma, sends on Enter, and
   says when it could not read what was typed.** The steppers of
   `DrinkFields.tsx` (Settings > Drinks, the drinks' views, and the two
   beside them that are CafAI's and Decaid's times) put an unreadable value
@@ -5527,7 +5527,7 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   value and sent it. An exponent ("1e1") is no longer read. Why: these
   values go to the machine, so one nobody meant must never be sent, and one
   that was not sent must not look as if it was.
-- **D-QAS-3. Export is held, not disabled, while the data is gathered.**
+- **D289. Export is held, not disabled, while the data is gathered.**
   Both Export buttons disabled themselves first, and a disabled button loses
   the focus, so the dialog that opened after it (D244) gave the focus back
   to the page's body. The button is now `aria-disabled` and ignores a second
@@ -5537,9 +5537,10 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   starts, as a tap in WebKit does not. Why not remember the button and focus
   it on closing: the focus would still drop for the time the data takes, and
   a failed export would need its own way back.
+
 ### QA fixes on the machine and in the shell (2026-12-01)
 
-- **D-QAM-1. The phone's current tab is a ringed pill.** The wash behind its
+- **D290. The phone's current tab is a ringed pill.** The wash behind its
   icon is about 1.3:1 on the bar, and its label differs from the others in
   hue only. A 2 px ring in the accent goes round the pill: DESIGN.md's
   emphasis is a full border, never a stripe, and the accent already has at
@@ -5550,7 +5551,7 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   The wash stays the only fill elsewhere (the tablet's places, the Settings
   list), which this does not touch.
 
-- **D-QAM-2. A live view holds still while its run is on.** The machine
+- **D291. A live view holds still while its run is on.** The machine
   alert was always in the flow, so a scale lost mid-shot moved the timer,
   the readouts and the graph down 49 px, three seconds after Weight had gone
   blank without a word. Now, with a shot's or a drink's view on screen and
@@ -5574,7 +5575,7 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   - A machine that disconnects mid-shot still has its alert in the flow: the
     run is no longer known to be on.
 
-- **D-QAM-3. A command keeps the keyboard's focus, and a start never gets it
+- **D292. A command keeps the keyboard's focus, and a start never gets it
   by itself.** The pressed button went natively `disabled` while its command
   was in flight, and a browser then drops the focus to the page. It is now
   held with `aria-disabled` (`CommandButton.tsx`; the machine row, Tare, Sleep
@@ -5597,7 +5598,7 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   - A Tab within the second the starts are held passes them by, to Decaid
     settings, as disabled buttons are no Tab stops; Shift+Tab comes back.
 
-- **D-QAM-4. A run the app shows gives the machine row the focus, not Stop.**
+- **D293. A run the app shows gives the machine row the focus, not Stop.**
   A shot started at the machine switched the screen and left the keyboard in
   the main pane, hidden or gone, so Tab met Next step first and Stop third. In
   a keyboard session, with the focus on nothing usable, the row now takes it
@@ -5607,25 +5608,25 @@ keeps the page there (`pagehide` with `persisted`), is what D283 reports.
   before would end a shot that cannot be taken up again. So no guard on Stop
   is needed, and Stop works at once when reached. A run the new bag screen
   keeps off the screen, and one that starts while a field is typed in, move no
-  focus. Escape for Stop (the finding's third idea) is left for the owner.
+  focus. An Escape key for Stop is left open.
+
 ### QA fixes in the coach's chat (2026-12-01)
 
-From an exploratory QA run on 0.1.7 (QA-0001, QA-0002, QA-0003, QA-0010 and
-QA-0015).
+From an exploratory QA run on 0.1.7.
 
-- **D-QAC-1. The bag picker draws its own keyboard ring.** The header's
+- **D294. The bag picker draws its own keyboard ring.** The header's
   picker is a native select without MUI's underline, which is the standard
   field's focus cue; the theme's ring reaches MUI's buttons only. The ring
   sits on the select itself, the buttons' 2 px in the accent, inside the box
   so the header cannot cut it. Not by `:focus-visible`: Chromium and WebKit
   match it on a select after a tap too, and a touch never sees a ring. So
-  `src/ui/a11y/keyboardModality.ts`, shared with D-QAM-3, says whether the
+  `src/ui/a11y/keyboardModality.ts`, shared with D292, says whether the
   last thing the barista did was a key or a tap (typing into a field counts
   as neither). Not in the
   theme: the bag form's selects are outlined and show focus with their
   border.
 
-- **D-QAC-2. The bag picker's name is a label under a native select.** A
+- **D295. The bag picker's name is a label under a native select.** A
   closed native select cuts its text mid-letter, and neither Chromium nor
   WebKit heeds `text-overflow` on it. A button with a menu would have shown
   an ellipsis and lost the tablet's own list. So the select stays, the whole
@@ -5635,7 +5636,7 @@ QA-0015).
   select is as wide as the longest name in its list. In a tight header the
   version's profile name goes first, down to the number; then the bag's name.
 
-- **D-QAC-3. An unsent message is kept outside the chat, one draft a bag.**
+- **D296. An unsent message is kept outside the chat, one draft a bag.**
   History, Settings and Care unmount the coach, and the draft lived in
   x-chat's composer. Keeping the coach mounted under them would keep its
   whole chat alive, live card included, for the sake of one string. So
@@ -5652,7 +5653,7 @@ QA-0015).
     app has no way to delete a bag; one that left the list (a restored
     backup) leaves a draft nothing shows, until the reload.
 
-- **D-QAC-4. The way back to the latest message is in the prompt row.**
+- **D297. The way back to the latest message is in the prompt row.**
   x-chat's round arrow floated over the bottom of the thread, centred. On a
   phone on its side the thread is about 155 px tall, so it sat on a change
   card's last line above Confirm, on a button or on the Machine card's
@@ -5669,7 +5670,7 @@ QA-0015).
     spare. There it is the arrow and the count alone, 48 px, and Need help?
     reads Help (still named "Need help?"), so the row keeps to one line.
 
-- **D-QAC-5. A control pressed from the keyboard that goes or is held hands
+- **D298. A control pressed from the keyboard that goes or is held hands
   the focus on.** Use this, a taste chip, the change card's Confirm and Not
   now, the details card's Confirm, Type the details, Stop on a slow reply,
   Retry: each turns into text or is held while the coach works, and the
@@ -5684,7 +5685,7 @@ QA-0015).
   - Not to the message box after every card: a focused text field counts
     as typing, which hides a phone's tabs and keeps a shot started on the
     machine from taking the screen (useShotFocus.ts).
-  - Only while the barista works from a keyboard (D-QAC-1's
+  - Only while the barista works from a keyboard (D294's
     `a11y/keyboardModality.ts`): after a tap nothing moves, so no phone keyboard
     and no ring. Never while anything else has the focus, so never from
     someone typing.
@@ -5696,7 +5697,7 @@ QA-0015).
 
 ### The mock build asks for the DEBUG flag after its worker starts (2026-12-01)
 
-- **D-QAX-1. The mock build asks Decaid's store for the DEBUG flag once its
+- **D299. The mock build asks Decaid's store for the DEBUG flag once its
   worker is up.** `startDebug()` (D283) runs before anything else on the
   page, so in the mock build it asked `127.0.0.1:8080` for
   `cafai-debug/flags` before the mock worker was there to answer. The

@@ -196,7 +196,7 @@ describe('CoachScreen', () => {
 
   const placeholder = () => screen.getByTestId(TID.composerInput).getAttribute('placeholder');
 
-  it("shows the picker's bag in a label of its own, for an ellipsis, named once for a screen reader (D-QAC-2)", () => {
+  it("shows the picker's bag in a label of its own, for an ellipsis, named once for a screen reader (D295)", () => {
     const services = renderCoach({ ...coachStateFor('diff'), bags: [KIAMBU, SANTOS] });
     const label = screen.getByTestId(TID.bagPickerLabel);
     expect(label).toHaveTextContent(KIAMBU.name);
@@ -208,7 +208,7 @@ describe('CoachScreen', () => {
     expect(screen.getByTestId(TID.bagPickerLabel)).toHaveTextContent('Choose a bag…');
   });
 
-  it('draws a ring on the bag picker for a keyboard, as every other control has, and none for a tap (D-QAC-1)', async () => {
+  it('draws a ring on the bag picker for a keyboard, as every other control has, and none for a tap (D294)', async () => {
     renderCoach(coachStateFor('diff'));
     const picker = screen.getByTestId(TID.bagPicker);
     // The outline itself is for a browser to show (e2e/coach-header.spec.ts).
@@ -440,7 +440,7 @@ describe('CoachScreen', () => {
     }
   });
 
-  describe('the keyboard keeps its place in the chat (D-QAC-5)', () => {
+  describe('the keyboard keeps its place in the chat (D298)', () => {
     const at = '2026-10-03T09:00:00.000Z';
     /** The x-chat message (article) holding an element. */
     const messageOf = (element: HTMLElement) => element.closest<HTMLElement>('[role="article"]')!;
@@ -542,7 +542,7 @@ describe('CoachScreen', () => {
     });
   });
 
-  describe('the message being written (D-QAC-3)', () => {
+  describe('the message being written (D296)', () => {
     const composer = () => screen.getByTestId(TID.composerInput);
     const visitElsewhere = (services: FakeServices) => {
       cleanup();

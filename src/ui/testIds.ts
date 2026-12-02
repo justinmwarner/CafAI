@@ -36,7 +36,7 @@ export const TID = {
   machineRow: 'machine-row',
   statsCard: 'stats-card',
   statsPrompt: 'stats-prompt',
-  /** Back to the latest message, in the prompt row while the thread is scrolled up (D-QAC-4), and the place kept for it. */
+  /** Back to the latest message, in the prompt row while the thread is scrolled up (D297), and the place kept for it. */
   latestCue: 'latest-cue',
   latestCueSlot: 'latest-cue-slot',
   machineAlerts: 'machine-alerts',

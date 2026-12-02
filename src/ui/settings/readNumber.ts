@@ -1,5 +1,5 @@
 /**
- * Reading a number typed in Settings (D-QAS-1, D-QAS-2). The numeric keyboard of some
+ * Reading a number typed in Settings (D287, D288). The numeric keyboard of some
  * locales offers only a comma, so a comma can be a decimal point; a reading
  * that is a guess is no reading, and the field says so rather than act on it.
  */

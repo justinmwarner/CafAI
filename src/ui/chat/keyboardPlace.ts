@@ -1,5 +1,5 @@
 /**
- * The keyboard keeps its place in the coach's chat (D-QAC-5). The chat is
+ * The keyboard keeps its place in the coach's chat (D298). The chat is
  * press-then-continue: Use this, a taste chip, Confirm, Type the details,
  * each turns into plain text or is held while the coach works once pressed.
  * A browser then drops the focus to the page itself, and a keyboard (or a

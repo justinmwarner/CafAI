@@ -36,7 +36,7 @@ export interface TastePromptsProps {
 }
 
 export interface TastePromptsRowProps extends TastePromptsProps {
-  /** A row short of room (a phone held upright): Need help? reads Help (D-QAC-4). */
+  /** A row short of room (a phone held upright): Need help? reads Help (D297). */
   narrow?: boolean;
 }
 

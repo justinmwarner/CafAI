@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { TID } from '../src/ui/testIds.ts';
 
 /**
- * The coach's bag header: what a keyboard sees of the bag picker (D-QAC-1),
- * and how a long bag name fits (D-QAC-2). The demo's chat, in a window of
+ * The coach's bag header: what a keyboard sees of the bag picker (D294),
+ * and how a long bag name fits (D295). The demo's chat, in a window of
  * each size the app is drawn for; the spec sets the window itself, so one
  * project runs it.
  */
