@@ -289,6 +289,17 @@ describe('Settings > Coach > Usage and cost > Monthly budget (D240)', () => {
     await waitFor(async () => expect((await savedBudget(services))?.monthlyUsd).toBe(56));
   });
 
+  it('steps from a typed fraction to the next whole dollar that way', async () => {
+    const services = servicesWith({ monthlyUsd: 5, pauseAtBudget: false });
+    await shown(services, '5');
+    await userEvent.clear(amount());
+    await userEvent.type(amount(), '8,5{ArrowUp}');
+    await waitFor(async () => expect((await savedBudget(services))?.monthlyUsd).toBe(9));
+    await userEvent.clear(amount());
+    await userEvent.type(amount(), '8,5{ArrowDown}');
+    await waitFor(async () => expect((await savedBudget(services))?.monthlyUsd).toBe(8));
+  });
+
   it('clearing the field leaves no budget, as No budget does', async () => {
     const services = servicesWith({ monthlyUsd: 5, pauseAtBudget: true });
     await shown(services, '5');

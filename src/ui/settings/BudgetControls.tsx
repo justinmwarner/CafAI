@@ -197,7 +197,8 @@ function BudgetField({ value, disabled, labelledBy, unread, unreadId, onUnread, 
       if (direction === 1) send(BUDGET_USD.min);
       return;
     }
-    const next = clampBudget(from + direction);
+    // From a typed fraction, the next whole dollar that way: Up from 8.5 is 9, Down is 8.
+    const next = clampBudget(direction === 1 ? Math.floor(from) + 1 : Math.ceil(from) - 1);
     if (next !== from) send(next);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
