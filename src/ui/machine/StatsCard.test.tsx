@@ -32,7 +32,6 @@ async function renderCard(services: FakeServices = createFakeServices()) {
 const card = () => screen.getByTestId(TID.statsCard);
 const inCard = (testId: string) => within(card()).getByTestId(testId);
 const calls = (services: FakeServices, method: string) => services.decaid.calls.filter((call) => call.method === method);
-const stateCalls = (services: FakeServices) => calls(services, 'setMachineState').map((call) => call.args[0]);
 
 /** The card's own width, as the layout reads it (jsdom lays nothing out). */
 function cardWidth(width: number) {
@@ -179,7 +178,7 @@ describe('StatsCard: heating, and ready in about N min (6.3)', () => {
   });
 });
 
-describe('StatsCard: Tare and Sleep', () => {
+describe('StatsCard: Tare', () => {
   it('tares the scale', async () => {
     const { services } = await renderCard();
     await userEvent.click(inCard(TID.tareButton));
@@ -193,34 +192,27 @@ describe('StatsCard: Tare and Sleep', () => {
     expect(tare).toHaveAccessibleDescription(/connect a scale/i);
   });
 
-  it('puts a ready machine to sleep, and wakes a sleeping one', async () => {
+  it('has no Sleep or Wake: they are in the top bar, awake or asleep', async () => {
     const { services } = await renderCard();
-    const button = inCard(TID.sleepWakeButton);
-    expect(button).toHaveTextContent('Sleep');
-    await userEvent.click(button);
-    expect(stateCalls(services)).toEqual(['sleeping']);
-
+    expect(within(card()).queryByTestId(TID.sleepWakeButton)).not.toBeInTheDocument();
+    expect(within(card()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Tare']);
     act(() => services.telemetry.setState(SLEEPING));
-    expect(button).toHaveTextContent('Wake');
-    await userEvent.click(button);
-    expect(stateCalls(services)).toEqual(['sleeping', 'idle']);
+    expect(within(card()).queryByRole('button', { name: 'Wake' })).not.toBeInTheDocument();
+    expect(inCard(TID.machineState)).toHaveTextContent('Sleeping');
   });
 
-  it('holds Sleep while something runs, and without a machine; the scale tares through Decaid either way', async () => {
+  it('tares the scale through Decaid while something runs, and without a machine', async () => {
     const { services } = await renderCard(createFakeServices({ telemetry: PULLING }));
-    expect(inCard(TID.sleepWakeButton)).toBeDisabled();
     expect(inCard(TID.tareButton)).toBeEnabled();
     act(() => services.telemetry.setState({ ...DISCONNECTED, scaleConnected: true }));
-    expect(inCard(TID.sleepWakeButton)).toBeDisabled();
     expect(inCard(TID.tareButton)).toBeEnabled();
   });
 
-  it("holds Tare and Sleep while Decaid can't be reached, and keeps the last readings it sent", async () => {
+  it("holds Tare while Decaid can't be reached, and keeps the last readings it sent", async () => {
     const { services } = await renderCard();
     act(() => services.telemetry.setState({ unreachable: true, sockets: { ...IDLE_TELEMETRY.sockets, devices: 'closed' } }));
     expect(inCard(TID.tareButton)).toBeDisabled();
     expect(inCard(TID.tareButton)).toHaveAccessibleDescription("Can't reach Decaid.");
-    expect(inCard(TID.sleepWakeButton)).toBeDisabled();
     // The alert under the top bar says why; the card keeps Decaid's last word.
     expect(inCard(TID.machineState)).toHaveTextContent('Ready');
     expect(inCard(TID.groupTemp)).toHaveTextContent('92.4 °C');
@@ -228,10 +220,9 @@ describe('StatsCard: Tare and Sleep', () => {
 
     act(() => services.telemetry.setState({ unreachable: false, sockets: IDLE_TELEMETRY.sockets }));
     expect(inCard(TID.tareButton)).toBeEnabled();
-    expect(inCard(TID.sleepWakeButton)).toBeEnabled();
   });
 
-  it("holds its buttons while the row's command is in flight: one command at a time across the app", async () => {
+  it("holds Tare while the row's command is in flight: one command at a time across the app", async () => {
     const services = createFakeServices();
     let release: () => void = () => {};
     services.decaid.setMachineState = (state) => {
@@ -249,14 +240,12 @@ describe('StatsCard: Tare and Sleep', () => {
     );
     await act(async () => {});
     act(() => screen.getByTestId(TID.espressoButton).click());
-    expect(inCard(TID.sleepWakeButton)).toBeDisabled();
     expect(inCard(TID.tareButton)).toBeDisabled();
     await act(async () => release());
-    expect(inCard(TID.sleepWakeButton)).toBeEnabled();
     expect(inCard(TID.tareButton)).toBeEnabled();
   });
 
-  it('Sleep keeps the keyboard focus through its command and as Wake, and Tare through its own', async () => {
+  it('Tare keeps the keyboard focus through its command', async () => {
     const services = createFakeServices();
     const answers: (() => void)[] = [];
     const slow = (method: string) => (...args: unknown[]) => {
@@ -276,28 +265,9 @@ describe('StatsCard: Tare and Sleep', () => {
     expect(inCard(TID.tareButton)).toHaveAttribute('aria-disabled', 'true');
     press();
     expect(calls(services, 'tareScale')).toHaveLength(1);
-    expect(inCard(TID.sleepWakeButton), 'one command at a time').toBeDisabled();
     await answer();
     expect(inCard(TID.tareButton)).toHaveFocus();
     expect(inCard(TID.tareButton)).not.toHaveAttribute('aria-disabled');
-
-    act(() => inCard(TID.sleepWakeButton).focus());
-    press();
-    // Asleep before the request has answered, as the socket may be first.
-    act(() => services.telemetry.setState(SLEEPING));
-    expect(inCard(TID.sleepWakeButton)).toHaveFocus();
-    press();
-    await answer();
-    expect(stateCalls(services)).toEqual(['sleeping']);
-    const wake = within(card()).getByRole('button', { name: 'Wake' });
-    expect(wake).toHaveFocus();
-    // The Enter that sent it to sleep, still held, does not wake it.
-    expect(fireEvent.keyDown(wake, { key: 'Enter', repeat: true })).toBe(false);
-    press();
-    expect(stateCalls(services)).toEqual(['sleeping', 'idle']);
-    act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
-    await answer();
-    expect(within(card()).getByRole('button', { name: 'Sleep' })).toHaveFocus();
   });
 
   it('shows no failure of its own: the alert under the top bar does', async () => {
@@ -318,16 +288,13 @@ describe('StatsCard: its own width', () => {
     cardWidth(680);
     await renderCard();
     expect(columns()).toBe('repeat(4, minmax(0, 1fr))');
-    expect(inCard(TID.sleepWakeButton)).toHaveTextContent('Sleep');
+    expect(inCard(TID.tareButton)).toHaveTextContent('Tare');
   });
 
-  it('puts them two by two under 520 px, and Sleep becomes its icon, named for screen readers', async () => {
+  it('puts them two by two under 520 px, Tare keeping its word', async () => {
     cardWidth(519);
     await renderCard(createFakeServices({ telemetry: SLEEPING }));
     expect(columns()).toBe('repeat(2, minmax(0, 1fr))');
-    const wake = inCard(TID.sleepWakeButton);
-    expect(wake).toHaveTextContent('');
-    expect(wake).toHaveAccessibleName('Wake');
     expect(inCard(TID.tareButton)).toHaveTextContent('Tare');
   });
 

@@ -1,36 +1,43 @@
 /**
  * The machine row in the top bar, on every screen: Espresso, Steam, Flush
- * and Hot water. On a tablet each is its icon over a short label; a phone's
- * narrower bar shows the icons alone, each named for screen readers.
+ * and Hot water, and set apart at its end Sleep, which is Wake while the
+ * machine sleeps. Where the bar has the room each is its icon over a short
+ * label; where it has not (an upright phone, a tablet window under 960 px)
+ * the icons alone, each named for screen readers and shown its name in a
+ * tooltip on hover and keyboard focus (AppShell.tsx decides which).
  *
  * While the machine runs anything, the start that runs turns into Stop in its
  * own place, filled in the error colour and the same size, so the finger that
- * started it finds Stop where it already is; the other starts are held. A
- * state CafAI does not know gets Stop too (D97), in Espresso's place; a
- * firmware upgrade, a calibration or a self test never does. A
- * machine with a group-head controller starts from the group head: its row is
- * empty until something runs, then holds Stop alone. A sleeping machine shows
- * Wake alone.
+ * started it finds Stop where it already is; the other starts are held, and
+ * so is Sleep. A state CafAI does not know gets Stop too (D97), in Espresso's
+ * place; a firmware upgrade, a calibration or a self test never does, and
+ * holds Sleep. A machine with a group-head controller starts from the group
+ * head: its row is Sleep alone until something runs, then Stop beside it. A
+ * sleeping machine shows Wake alone, in Sleep's place at the row's end.
  *
- * Stop turns back into a start in the place the finger just tapped, and Wake
- * into the row of starts: so for a moment after a run ends or the machine
- * wakes the starts are held, and a second tap meant for Stop or Wake starts
- * nothing.
+ * Stop turns back into a start in the place the finger just tapped, Wake
+ * into the row of starts, Sleep into Wake and Wake into Sleep: so for a
+ * moment after a run ends or the machine wakes the starts are held, and for a
+ * moment after a run ends or the machine falls asleep or wakes so is Sleep or
+ * Wake, and a second tap meant for the first does nothing.
  *
  * From a keyboard the focus stays on the button pressed, through its command
  * and onto Stop (CommandButton.tsx). When the row takes the focused button
- * away (Stop and Wake turn into held starts, a run started elsewhere holds
- * the starts) the row itself has the focus, not the button in the place: a
- * key pressed there does nothing, so a stray one never starts the machine,
- * and Tab goes on into the row. So it does when a run's view comes up with
- * the focus on nothing (it started at the machine, or the view hid what had
- * it): Tab is Stop then, and the app has put no key on Stop itself.
+ * away (Stop and Wake turn into held starts, Sleep into a held Wake, a run
+ * started elsewhere holds the starts) the row itself has the focus, not the
+ * button in the place: a key pressed there does nothing, so a stray one never
+ * starts the machine, and Tab goes on into the row. So it does when a run's
+ * view comes up with the focus on nothing (it started at the machine, or the
+ * view hid what had it): Tab is Stop then, and the app has put no key on Stop
+ * itself.
  *
  * A failure has no room here: MachineAlerts shows it under the top bar.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
+import Tooltip from '@mui/material/Tooltip';
 import AirRounded from '@mui/icons-material/AirRounded';
+import BedtimeRounded from '@mui/icons-material/BedtimeRounded';
 import CoffeeRounded from '@mui/icons-material/CoffeeRounded';
 import ShowerRounded from '@mui/icons-material/ShowerRounded';
 import StopRounded from '@mui/icons-material/StopRounded';
@@ -90,6 +97,27 @@ function useHeldFor(flag: boolean, ms: number): boolean {
   return flag || held;
 }
 
+/**
+ * True for `ms` after `on` turns, from one state the machine reported to
+ * another: not when the first state arrives, so a machine found asleep is not
+ * held for a second at the start.
+ */
+function useHeldAfterTurn(on: boolean, known: boolean, ms: number): boolean {
+  const [last, setLast] = useState<boolean | null>(known ? on : null);
+  const [held, setHeld] = useState(false);
+  if (known && last !== on) {
+    setLast(on);
+    if (last !== null) setHeld(true);
+  }
+  useEffect(() => {
+    if (!held) return;
+    // Started again when it turns again while held.
+    const timer = setTimeout(() => setHeld(false), ms);
+    return () => clearTimeout(timer);
+  }, [held, last, ms]);
+  return held;
+}
+
 /** The icon over its label, in a box Stop keeps when it takes the place. */
 const LABELLED_SX = {
   width: 54,
@@ -129,17 +157,21 @@ interface RowButtonProps extends Omit<CommandButtonProps, 'actionName' | 'childr
 
 function RowButton({ icons, label, icon, testId, bold = false, ...props }: RowButtonProps) {
   return (
-    <CommandButton
-      actionName={label}
-      data-testid={testId}
-      // Icons alone: the label is the button's name.
-      aria-label={icons ? label : undefined}
-      sx={[icons ? ICON_SX : LABELLED_SX, bold && { fontWeight: 700 }]}
-      {...props}
-    >
-      {icon}
-      {icons ? null : <span>{label}</span>}
-    </CommandButton>
+    // Icons alone: the name shows on hover and keyboard focus, never on a touch (a long press is still a press).
+    // With its label the tooltip is off, and the same element, so a change of layout remounts no button.
+    <Tooltip title={icons ? label : ''} disableTouchListener disableInteractive>
+      <CommandButton
+        actionName={label}
+        data-testid={testId}
+        // Icons alone: the label is the button's name. Otherwise its words are (and not the tooltip's).
+        aria-label={icons ? label : undefined}
+        sx={[icons ? ICON_SX : LABELLED_SX, bold && { fontWeight: 700 }]}
+        {...props}
+      >
+        {icon}
+        {icons ? null : <span>{label}</span>}
+      </CommandButton>
+    </Tooltip>
   );
 }
 
@@ -157,13 +189,26 @@ const visuallyHidden = {
  * The row, with the focus, when a key was on one of its buttons and the row
  * has taken that button away or disabled it, which would leave the focus on
  * the page's body; and when the view of a run (`runView`) comes up with the
- * focus on nothing. Only for a keyboard: a finger's focus goes as it always
- * has.
+ * focus on nothing. And when Sleep turns into Wake or back under the focus,
+ * at once: whether the button is still held for its own command then, or
+ * held for the second after the turn, or neither, depends on how fast
+ * Decaid answers, and the focus must not. Only for a keyboard: a finger's
+ * focus goes as it always has.
  */
-function useKeepsFocus(runView: string | null) {
+function useKeepsFocus(runView: string | null, asleep: boolean) {
   const row = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
   const usable = (element: Element) => element.isConnected && !(element as Partial<HTMLButtonElement>).disabled;
+  const wasAsleep = useRef(asleep);
+  useLayoutEffect(() => {
+    if (wasAsleep.current === asleep) return;
+    wasAsleep.current = asleep;
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || active.dataset.testid !== TID.sleepWakeButton) return;
+    if (!row.current?.contains(active) || !isKeyboardSession()) return;
+    focused.current = null;
+    row.current.focus({ preventScroll: true });
+  }, [asleep]);
   // Before paint, and before the browser has noticed that the button cannot hold the focus.
   useLayoutEffect(() => {
     const last = focused.current;
@@ -201,8 +246,29 @@ export function MachineRow({ icons = false, view = null }: MachineRowProps) {
   const asleep = state === 'sleeping';
   const held = useHeldFor(model.running || asleep, STARTS_HOLD_MS);
   const stopHere = model.running ? stopPlace(state) : null;
-  const keepsFocus = useKeepsFocus(model.running ? view : null);
+  const keepsFocus = useKeepsFocus(model.running ? view : null, asleep);
   const busy = pending !== null;
+  // Sleep after a run, as the starts are; Sleep and Wake after each other.
+  const sleepHeldAfterRun = useHeldFor(model.running, STARTS_HOLD_MS);
+  const sleepHeldAfterTurn = useHeldAfterTurn(asleep, state !== null, STARTS_HOLD_MS);
+  const sleepWakeLabel = model.sleepWake.label;
+
+  // Its own place at the row's end, set apart from the starts, so a finger reaching for Hot water never finds it.
+  const sleepWakeButton = (
+    <Box key="sleep-wake" component="span" sx={{ display: 'flex', flex: 'none', ml: icons ? 0.75 : 1 }}>
+      <RowButton
+        icons={icons}
+        label={sleepWakeLabel}
+        icon={sleepWakeLabel === 'Wake' ? <WbSunnyRounded /> : <BedtimeRounded />}
+        testId={TID.sleepWakeButton}
+        color="inherit"
+        disabled={!model.sleepWake.enabled || sleepHeldAfterRun || sleepHeldAfterTurn}
+        busy={busy}
+        pending={pending === model.sleepWake.command}
+        onClick={sleepWake}
+      />
+    </Box>
+  );
 
   // Keyed as the start it replaces, so it is that very button, changed.
   const stopButton = (key: string) => (
@@ -227,20 +293,9 @@ export function MachineRow({ icons = false, view = null }: MachineRowProps) {
   // Why the starts are off, for a screen reader (the alert under the top bar says it on screen).
   let reason: string | null = null;
   if (asleep) {
-    buttons = (
-      <RowButton
-        icons={icons}
-        label="Wake"
-        icon={<WbSunnyRounded />}
-        color="inherit"
-        disabled={!model.sleepWake.enabled}
-        busy={busy}
-        pending={pending === model.sleepWake.command}
-        onClick={sleepWake}
-      />
-    );
+    // Wake alone, in Sleep's place.
   } else if (!model.startsVisible) {
-    // A group-head machine: Stop alone while it runs; otherwise only its note, for a screen reader.
+    // A group-head machine: Stop while it runs; otherwise only its note, for a screen reader.
     if (model.running) buttons = stopButton('stop');
     else reason = model.startReason;
   } else {
@@ -286,6 +341,7 @@ export function MachineRow({ icons = false, view = null }: MachineRowProps) {
       })}
     >
       {buttons}
+      {sleepWakeButton}
       {reason && (
         <Box component="span" id={reasonId} sx={visuallyHidden}>
           {reason}

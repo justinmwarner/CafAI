@@ -34,6 +34,10 @@ export const TID = {
   tapGuard: 'tap-guard',
   tabShot: 'tab-shot',
   machineRow: 'machine-row',
+  /** The machine's state in words in the top bar (BarState.tsx): the block, its state word, and its countdown. */
+  barState: 'bar-state',
+  barStateWord: 'bar-state-word',
+  barReadyIn: 'bar-ready-in',
   statsCard: 'stats-card',
   statsPrompt: 'stats-prompt',
   /** Back to the latest message, in the prompt row while the thread is scrolled up (D297), and the place kept for it. */
@@ -53,6 +57,7 @@ export const TID = {
   flushButton: 'flush-button',
   hotWaterButton: 'hot-water-button',
   stopButton: 'stop-button',
+  /** Sleep, or Wake while the machine sleeps, at the end of the top bar's machine row. */
   sleepWakeButton: 'sleep-wake-button',
   tareButton: 'tare-button',
   liveGraph: 'live-graph',

@@ -29,12 +29,13 @@
  * scale's revive when the machine wakes (useScaleRevive.ts), and Decaid's
  * time-to-ready channel, followed while Decaid has the plugin loaded.
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import ForumRounded from '@mui/icons-material/ForumRounded';
@@ -50,6 +51,7 @@ import { useServices } from '../../app/services.tsx';
 import { DrinkView } from '../drinks/DrinkView.tsx';
 import { drinkTraceFor } from '../drinks/drinkTrace.ts';
 import { useDrinkFocus } from '../drinks/useDrinkFocus.ts';
+import { BarState } from '../machine/BarState.tsx';
 import { LoadedProfileProvider } from '../machine/LoadedProfileContext.tsx';
 import { MachineAlerts } from '../machine/MachineAlerts.tsx';
 import { MachineRow } from '../machine/MachineRow.tsx';
@@ -65,7 +67,7 @@ import { SaverOverlay } from '../saver/SaverOverlay.tsx';
 import { TID } from '../testIds.ts';
 import type { RunKind } from './bagSetup.ts';
 import { HeldRunAlert, HeldRunStatus } from './HeldRunAlert.tsx';
-import { layoutFor, useLayout, type Layout } from './layout.ts';
+import { layoutFor, topBarFit, useLayout, type Layout, type TopBarFit } from './layout.ts';
 import { LiveStrip } from './LiveStrip.tsx';
 import { ScreenModeContext } from './screenMode.ts';
 import { LiveDot, ShotTime, useShotLive, useShotTimeName } from './ShotTime.tsx';
@@ -87,13 +89,15 @@ const TAB_BAR_HEIGHT = 64;
 const RAIL_WIDTH = 80;
 /** The brand's cup, and its word's line: one height, so a word that wrapped away is clipped whole. */
 const BRAND_LINE = 24;
+/** An upright phone's line for the machine's state, under its bar. */
+const STATE_LINE_HEIGHT = 28;
 /**
- * A tablet narrower than Decent's smallest (962 px): an iPad upright, a
- * narrowed window. There the places show their icons alone, their labels
- * kept for screen readers, so the machine row and the ways out keep their
- * room. From 960 px the labels fit, the Shot item counting, inside Decaid.
+ * A tablet bar from 1280 px spaces its places and its parts out. Under that
+ * they sit close, so the places keep their labels from 1140 px with the
+ * machine's state beside the row, inside Decaid and with the Shot item
+ * counting (layout.ts).
  */
-const NARROW_TABLET = '@media (max-width: 959.98px)';
+const ROOMY = '@media (min-width: 1280px)';
 
 const visuallyHidden = {
   position: 'absolute',
@@ -236,9 +240,12 @@ function useShellLayout(typing: boolean): Layout {
  * runs out (a narrow phone, the machine row's four buttons beside it): it
  * wraps onto a second line the box clips, so the cup stays, nothing else
  * moves, and the word is back as soon as it fits (the row of a group-head
- * machine, empty between shots, leaves it room).
+ * machine, empty between shots, leaves it room). It gives way before the
+ * machine's state beside it does. On a phone narrower than the row, Decaid
+ * settings and Exit leave room for, the cup goes the same way: it follows an
+ * empty mark that keeps the first line.
  */
-function Brand({ phone }: { phone: boolean }) {
+function Brand({ phone, word }: { phone: boolean; word: boolean }) {
   return (
     <Box
       sx={{
@@ -249,16 +256,20 @@ function Brand({ phone }: { phone: boolean }) {
         pr: 1,
         flex: 'none',
         // The first button's own padding makes up the room before the row.
-        ...(phone ? { pr: 0.5, flex: '0 1 auto', minWidth: BRAND_LINE + 4, height: BRAND_LINE, flexWrap: 'wrap', overflow: 'hidden' } : null),
+        ...(phone ? { pr: 0.5, flex: '0 100 auto', minWidth: 0, height: BRAND_LINE, flexWrap: 'wrap', overflow: 'hidden' } : null),
       }}
     >
+      {phone ? <Box component="span" aria-hidden sx={{ width: 0, height: BRAND_LINE, ml: -0.75 }} /> : null}
       <LocalCafeRounded />
-      <Typography
-        component="span"
-        sx={{ fontSize: '1.1875rem', fontWeight: 750, letterSpacing: '0.005em', lineHeight: `${BRAND_LINE}px`, whiteSpace: 'nowrap' }}
-      >
-        CafAI
-      </Typography>
+      {/* A tablet window under 960 px keeps the cup alone: the room is the machine's state's (layout.ts). */}
+      {word ? (
+        <Typography
+          component="span"
+          sx={{ fontSize: '1.1875rem', fontWeight: 750, letterSpacing: '0.005em', lineHeight: `${BRAND_LINE}px`, whiteSpace: 'nowrap' }}
+        >
+          CafAI
+        </Typography>
+      ) : null}
     </Box>
   );
 }
@@ -293,60 +304,86 @@ const barIconSx = {
   color: 'text.secondary',
 } as const;
 
-/** Exit on a phone: the icon alone. */
-function PhoneExitButton({ host }: { host: HostEnvironment }) {
+/**
+ * An icon alone in the bar shows its name on hover and keyboard focus, never
+ * on a touch; the popup takes no taps, so it covers nothing.
+ */
+function BarTooltip({ title, children }: { title: string; children: ReactElement }) {
   return (
-    <IconButton data-testid={TID.exitToSkins} aria-label={exitLabel(host)} onClick={() => host.exitToSkinSwitcher()} sx={barIconSx}>
-      <LogoutRounded />
-    </IconButton>
+    <Tooltip title={title} disableTouchListener disableInteractive>
+      {children}
+    </Tooltip>
+  );
+}
+
+/** Exit as its icon alone: on a phone, and on a tablet window under 960 px (layout.ts). */
+function IconExitButton({ host }: { host: HostEnvironment }) {
+  return (
+    <BarTooltip title={exitLabel(host)}>
+      <IconButton data-testid={TID.exitToSkins} aria-label={exitLabel(host)} onClick={() => host.exitToSkinSwitcher()} sx={barIconSx}>
+        <LogoutRounded />
+      </IconButton>
+    </BarTooltip>
   );
 }
 
 /** Decaid's settings, a full-page navigation (D13): the "opens elsewhere" icon, in both bars. */
 function DecaidSettingsButton({ host }: { host: HostEnvironment }) {
   return (
-    <IconButton component="a" href={host.settingsUrl} data-testid={TID.decaidSettings} aria-label="Decaid settings" sx={barIconSx}>
-      <OpenInNewRounded />
-    </IconButton>
+    <BarTooltip title="Decaid settings">
+      <IconButton component="a" href={host.settingsUrl} data-testid={TID.decaidSettings} aria-label="Decaid settings" sx={barIconSx}>
+        <OpenInNewRounded />
+      </IconButton>
+    </BarTooltip>
   );
 }
 
-/** "Shot", or while a shot runs the live dot and "Shot 42.0 s"; on a narrow tablet the icon (or the dot and the time) alone. */
-function NavButton({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate: (route: Route) => void }) {
+/**
+ * "Shot", or while a shot runs the live dot and "Shot 42.0 s"; under 1140 px (layout.ts) the icon (or the dot and
+ * the time) alone, the label kept for screen readers and shown in a tooltip on hover and keyboard focus.
+ */
+function NavButton({ item, active, icons, onNavigate }: { item: NavItem; active: boolean; icons: boolean; onNavigate: (route: Route) => void }) {
   const live = useShotLive() && item.name === 'shot';
   return (
-    <Button
-      data-testid={item.testId}
-      aria-current={active ? 'page' : undefined}
-      color={active ? 'primary' : 'inherit'}
-      startIcon={live ? <LiveDot size={9} /> : item.icon}
-      onClick={() => onNavigate(item.route)}
-      sx={{
-        // Tight enough for the 962 px tablet inside Decaid with the Shot item counting; more room from 1200 px.
-        px: { xs: 1, lg: 2 },
-        flex: 'none',
-        whiteSpace: 'nowrap',
-        color: active ? 'primary.main' : 'text.secondary',
-        bgcolor: active ? 'cafai.accentSoft' : 'transparent',
-        // The dot sits where the icon was, centred in the icon's room.
-        '& .MuiButton-startIcon': { minWidth: 20, justifyContent: 'center' },
-        [NARROW_TABLET]: { minWidth: 48, px: 1.5, '& .MuiButton-startIcon': { mx: 0 } },
-      }}
-    >
-      <Box component="span" sx={{ [NARROW_TABLET]: visuallyHidden }}>
-        {item.label}
-      </Box>
-      {live && (
-        <Box component="span" sx={{ ml: 0.75, color: 'text.primary', [NARROW_TABLET]: { ml: 0.5 } }}>
-          <ShotTime />
+    <Tooltip title={icons ? item.label : ''} disableTouchListener disableInteractive>
+      <Button
+        // The name is its words (and the running time), never the tooltip's.
+        aria-label={undefined}
+        data-testid={item.testId}
+        aria-current={active ? 'page' : undefined}
+        color={active ? 'primary' : 'inherit'}
+        startIcon={live ? <LiveDot size={9} /> : item.icon}
+        onClick={() => onNavigate(item.route)}
+        sx={{
+          // Tight enough for a 1140 px tablet inside Decaid with the Shot item counting; more room from 1280 px.
+          px: 1,
+          [ROOMY]: { px: 2 },
+          flex: 'none',
+          whiteSpace: 'nowrap',
+          color: active ? 'primary.main' : 'text.secondary',
+          bgcolor: active ? 'cafai.accentSoft' : 'transparent',
+          // The dot sits where the icon was, centred in the icon's room.
+          '& .MuiButton-startIcon': { minWidth: 20, justifyContent: 'center', ...(icons ? { mx: 0 } : null) },
+          ...(icons ? { minWidth: 48, px: 1.5 } : null),
+        }}
+      >
+        <Box component="span" sx={icons ? visuallyHidden : undefined}>
+          {item.label}
         </Box>
-      )}
-    </Button>
+        {live && (
+          <Box component="span" sx={{ ml: icons ? 0.5 : 0.75, color: 'text.primary' }}>
+            <ShotTime />
+          </Box>
+        )}
+      </Button>
+    </Tooltip>
   );
 }
 
 interface TopBarProps {
   phone: boolean;
+  /** What shows in words at this width (layout.ts). */
+  fit: TopBarFit;
   route: Route;
   onNavigate: (route: Route) => void;
   host: HostEnvironment;
@@ -359,49 +396,66 @@ interface TopBarProps {
 /**
  * The top bar, one element in both layouts, so a change of layout keeps the
  * machine row, and a command in flight, mounted. Tablet: the brand, the four
- * places, then at the right the machine row, a hairline, Decaid settings and
- * Exit. Phone: the brand, then the row, Decaid settings and Exit as icons;
- * the tabs navigate.
+ * places, then at the right the machine's state in words, the machine row
+ * (Sleep or Wake last), a hairline, Decaid settings and Exit. Phone: the
+ * brand, the state, the row, Decaid settings and Exit as icons; the tabs
+ * navigate. An upright phone has no room for the state beside the row, so
+ * the bar has a second line for it. What shows in words is topBarFit's
+ * (layout.ts).
  *
  * Nothing guards it: the tap guard covers the main pane only, so Stop takes
  * a tap the moment it appears.
  */
-function TopBar({ phone, route, onNavigate, host, view, insetLeft }: TopBarProps) {
+function TopBar({ phone, fit, route, onNavigate, host, view, insetLeft }: TopBarProps) {
+  // Over the rail's inset too, so the bar reaches the edge while the brand clears the notch.
+  const phoneLeft = insetLeft ? 'calc(16px + var(--safe-left, 0px))' : '16px';
   return (
     <Box
       component="header"
       sx={{
         flex: 'none',
-        height: phone ? PHONE_TOP_BAR_HEIGHT : TOP_BAR_HEIGHT,
         display: 'flex',
-        alignItems: 'center',
-        ...(phone
-          ? {
-              // Over the rail's inset too, so the bar reaches the edge while the brand clears the notch.
-              pl: insetLeft ? 'calc(16px + var(--safe-left, 0px))' : '16px',
-              // The last icon's own padding makes up the rest of the edge.
-              pr: '4px',
-            }
-          : { gap: { xs: 0.5, lg: 1 }, px: 1.5 }),
+        flexDirection: 'column',
         bgcolor: 'background.paper',
         borderBottom: 1,
         borderColor: 'divider',
       }}
     >
-      <Brand phone={phone} />
-      {phone ? null : (
-        <Box component="nav" aria-label="Main" sx={{ display: 'flex', gap: { xs: 0.25, lg: 0.5 }, flex: 'none' }}>
-          {NAV.map((item) => (
-            <NavButton key={item.name} item={item} active={placeOf(route) === item.name} onNavigate={onNavigate} />
-          ))}
+      <Box
+        sx={{
+          height: phone ? PHONE_TOP_BAR_HEIGHT : TOP_BAR_HEIGHT,
+          display: 'flex',
+          alignItems: 'center',
+          ...(phone
+            ? {
+                pl: phoneLeft,
+                // The last icon's own padding makes up the rest of the edge.
+                pr: '4px',
+              }
+            : { gap: 0.5, px: 1.5, [ROOMY]: { gap: 1 } }),
+        }}
+      >
+        <Brand phone={phone} word={fit.brandWord} />
+        {phone ? null : (
+          <Box component="nav" aria-label="Main" sx={{ display: 'flex', gap: 0.25, flex: 'none', [ROOMY]: { gap: 0.5 } }}>
+            {NAV.map((item) => (
+              <NavButton key={item.name} item={item} active={placeOf(route) === item.name} icons={!fit.navWords} onNavigate={onNavigate} />
+            ))}
+          </Box>
+        )}
+        <Box sx={{ flex: '1 1 auto' }} />
+        {fit.stateBelow ? null : <BarState placement="inline" />}
+        {/* In the bar in both layouts: the same row, its icons alone where its words have no room. */}
+        <MachineRow icons={!fit.rowWords} view={view} />
+        {phone ? null : <Box sx={{ flex: 'none', width: '1px', height: 30, mx: 0.5, bgcolor: 'divider' }} />}
+        <DecaidSettingsButton host={host} />
+        {fit.exitWords ? <ExitButton host={host} /> : <IconExitButton host={host} />}
+      </Box>
+      {fit.stateBelow ? (
+        <Box sx={{ height: STATE_LINE_HEIGHT, pl: phoneLeft, pr: 2, pb: '4px', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+          <BarState placement="line" />
         </Box>
-      )}
-      <Box sx={{ flex: '1 1 auto' }} />
-      {/* Fourth in the bar in both layouts: the same row, its icons alone on a phone. */}
-      <MachineRow icons={phone} view={view} />
-      {phone ? null : <Box sx={{ flex: 'none', width: '1px', height: 30, mx: 0.5, bgcolor: 'divider' }} />}
-      <DecaidSettingsButton host={host} />
-      {phone ? <PhoneExitButton host={host} /> : <ExitButton host={host} />}
+      ) : null}
     </Box>
   );
 }
@@ -673,7 +727,7 @@ function Shell({ route, onNavigate, children }: AppShellProps) {
         pl: rail ? 0 : 'var(--safe-left, 0px)',
       }}
     >
-      <TopBar phone={phone} route={route} onNavigate={onNavigate} host={host} view={overlay === null ? null : routeHref(route)} insetLeft={rail} />
+      <TopBar phone={phone} fit={topBarFit(layout)} route={route} onNavigate={onNavigate} host={host} view={overlay === null ? null : routeHref(route)} insetLeft={rail} />
       {/* Right under the bar, over the whole width: what keeps the machine from working, while it lasts. */}
       <MachineAlerts liveView={overlay !== null} />
       <EngineWarning />

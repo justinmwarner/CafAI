@@ -140,6 +140,45 @@ describe('AppShell', () => {
     expect(row).not.toHaveAttribute('data-icons');
   });
 
+  it("puts the machine's state in words beside the row, and gives the places' labels way to it under 1140 px", () => {
+    setViewport(962, 602);
+    renderShell();
+    const bar = screen.getByRole('banner');
+    const state = within(bar).getByTestId(TID.barState);
+    expect(state).toHaveAttribute('data-placement', 'inline');
+    expect(within(state).getByTestId(TID.barStateWord)).toHaveTextContent('Ready');
+    expect(follows(state, within(bar).getByTestId(TID.machineRow))).toBe(true);
+    // The places' icons alone, each still named by its label.
+    const places = within(bar).getByRole('navigation', { name: 'Main' });
+    expect(within(places).getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(getComputedStyle(within(places).getByText('History')).position).toBe('absolute');
+    expect(within(bar).getByTestId(TID.exitToSkins)).toHaveTextContent('Exit');
+    cleanup();
+
+    setViewport(1180, 820);
+    renderShell();
+    expect(getComputedStyle(within(screen.getByRole('navigation', { name: 'Main' })).getByText('History')).position).not.toBe('absolute');
+    cleanup();
+
+    // An iPad upright: the row, the wordmark and Exit are icons too, the state keeps its place.
+    setViewport(820, 1180);
+    renderShell();
+    const narrow = screen.getByRole('banner');
+    expect(within(narrow).getByTestId(TID.machineRow)).toHaveAttribute('data-icons', 'true');
+    expect(within(narrow).getByTestId(TID.exitToSkins)).toHaveTextContent(/^$/);
+    expect(within(narrow).getByTestId(TID.exitToSkins)).toHaveAccessibleName('Exit to the skin switcher');
+    expect(within(narrow).queryByText('CafAI')).not.toBeInTheDocument();
+    expect(within(narrow).getByTestId(TID.barState)).toHaveAttribute('data-placement', 'inline');
+  });
+
+  it("names the machine's state for a screen reader, as one polite live region", () => {
+    setViewport(962, 602);
+    renderShell();
+    const live = screen.getAllByText((_, element) => element?.getAttribute('aria-live') === 'polite' && /Machine:/.test(element.textContent ?? ''));
+    expect(live).toHaveLength(1);
+    expect(live[0]).toHaveTextContent('Machine: Ready');
+  });
+
   it('shows Decaid settings as an icon, named for screen readers', () => {
     renderShell();
     const decaid = screen.getByTestId(TID.decaidSettings);
@@ -462,6 +501,11 @@ describe('AppShell on a phone', () => {
     const bar = screen.getByRole('banner');
     const row = within(bar).getByTestId(TID.machineRow);
     expect(row).toHaveAttribute('data-icons', 'true');
+    // No room beside the row upright: the machine's state is a line of its own, in the bar, under it.
+    const state = within(bar).getByTestId(TID.barState);
+    expect(state).toHaveAttribute('data-placement', 'line');
+    expect(follows(row, state)).toBe(true);
+    expect(within(state).getByTestId(TID.barStateWord)).toHaveTextContent('Ready');
     const exit = within(bar).getByTestId(TID.exitToSkins);
     const decaid = within(bar).getByTestId(TID.decaidSettings);
     expect(follows(row, decaid)).toBe(true);
@@ -641,7 +685,7 @@ describe('AppShell on a phone', () => {
     act(() => screen.getByLabelText('Draft').focus());
     act(() => setViewport(844, 390));
     expect(screen.queryByTestId(TID.navCoach)).not.toBeInTheDocument();
-    expect(screen.getByTestId(TID.machineRow)).toHaveAttribute('data-icons', 'true');
+    expect(screen.getByTestId(TID.machineRow)).not.toHaveAttribute('data-icons');
     act(() => screen.getByLabelText('Draft').blur());
     // On its side: the rail, before the content, at once.
     const rail = screen.getByRole('navigation', { name: 'Main' });
@@ -680,7 +724,9 @@ describe('AppShell on a phone', () => {
     expect(rail.compareDocumentPosition(screen.getByRole('main')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(getComputedStyle(rail).flexDirection).toBe('column');
     const bar = screen.getByRole('banner');
-    expect(within(bar).getByTestId(TID.machineRow)).toHaveAttribute('data-icons', 'true');
+    // A phone on its side has the room: the row's words, and the machine's state beside it.
+    expect(within(bar).getByTestId(TID.machineRow)).not.toHaveAttribute('data-icons');
+    expect(within(bar).getByTestId(TID.barState)).toHaveAttribute('data-placement', 'inline');
     expect(within(bar).getByTestId(TID.exitToSkins)).toBeInTheDocument();
     expect(within(bar).getByTestId(TID.decaidSettings)).toBeInTheDocument();
   });

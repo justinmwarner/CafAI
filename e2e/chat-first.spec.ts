@@ -194,7 +194,9 @@ test('the coach screen opens with the live stats card: under the setup cards, th
   await expect(card.getByTestId(TID.scaleWeight)).toContainText('0.0 g');
   await expect(card.getByRole('group', { name: 'Profile', exact: true })).toBeVisible();
   await expect(card.getByTestId(TID.tareButton)).toBeEnabled();
-  await expect(card.getByTestId(TID.sleepWakeButton)).toBeEnabled();
+  // Sleep is the top bar's, always in reach, not the card's.
+  await expect(card.getByTestId(TID.sleepWakeButton)).toHaveCount(0);
+  await expect(machineRow(page).getByTestId(TID.sleepWakeButton)).toBeEnabled();
   // The prompt that brings it back, above the composer.
   await expect(page.getByRole('button', { name: 'Stats', exact: true })).toHaveAttribute('data-testid', TID.statsPrompt);
 
@@ -440,18 +442,20 @@ test('Shot opens the graph across the main pane, a dash before any shot', async 
   await expect(view).toHaveCount(0);
 });
 
-test('on a group-head machine the row is empty until a shot runs, then holds Stop alone', async ({ page }) => {
+test('on a group-head machine the row is Sleep alone until a shot runs, then Stop beside it', async ({ page }) => {
   await openAppWithSwitches(page, { mockGhc: '1' }, '#/', SLOW);
   const row = machineRow(page);
   // Once Decaid has said the machine has a group-head controller, its starts are the machine's own.
-  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(row.getByRole('button')).toHaveCount(1);
+  await expect(row.getByTestId(TID.sleepWakeButton)).toHaveAccessibleName('Sleep');
 
   await pullShotOnMachine(page);
-  await expect(row.getByRole('button')).toHaveCount(1);
+  await expect(row.getByRole('button')).toHaveCount(2);
   await expect(row.getByTestId(TID.stopButton)).toBeEnabled();
+  await expect(row.getByTestId(TID.sleepWakeButton)).toBeDisabled();
   await row.getByTestId(TID.stopButton).click();
   await expect.poll(() => stopSent(page), { message: 'Stop sent the machine to idle' }).toBe(true);
-  await expect(row.getByRole('button')).toHaveCount(0, { timeout: 10_000 });
+  await expect(row.getByRole('button')).toHaveCount(1, { timeout: 10_000 });
 });
 
 test('a sleeping machine shows Wake alone in the row, and Wake brings the starts back', async ({ page }) => {
@@ -462,6 +466,8 @@ test('a sleeping machine shows Wake alone in the row, and Wake brings the starts
   await page.evaluate(() => (window as CafaiMockWindow).__CAFAI_MOCK__!.player.command('sleeping'));
   await expect(row.getByRole('button')).toHaveCount(1);
   const wake = row.getByRole('button', { name: 'Wake', exact: true });
+  // In Sleep's own place.
+  await expect(wake).toHaveAttribute('data-testid', TID.sleepWakeButton);
   await expect(wake).toBeEnabled();
 
   await wake.click();
@@ -498,23 +504,40 @@ test('a machine that drops off shows one slim alert under the top bar, and the r
   await expect(row.getByTestId(TID.espressoButton)).toBeEnabled();
 });
 
-test('between 800 and 960 px wide a tablet shows its places as icons, still named', async ({ page }) => {
+test("under 1140 px a tablet shows its places as icons, still named, and under 960 px the row's too", async ({ page }) => {
   test.skip(isPhone(page), 'a tablet layout');
-  await page.setViewportSize({ width: 900, height: 602 });
-  await openApp(page);
-  const bar = topBar(page);
-  for (const [id, name] of [
+  const places = [
     [TID.navCoach, 'Coach'],
     [TID.navShot, 'Shot'],
     [TID.navHistory, 'History'],
     [TID.navSettings, 'Settings'],
-  ] as const) {
-    const place = page.getByTestId(id);
-    await expect(place).toHaveAccessibleName(name);
-    expect((await place.boundingBox())!.width, `${name} is its icon alone`).toBeLessThanOrEqual(52);
+  ] as const;
+  for (const width of [1000, 900]) {
+    await page.setViewportSize({ width, height: 602 });
+    await openApp(page);
+    const bar = topBar(page);
+    for (const [id, name] of places) {
+      const place = page.getByTestId(id);
+      await expect(place).toHaveAccessibleName(name);
+      expect((await place.boundingBox())!.width, `${name} is its icon alone at ${width} px`).toBeLessThanOrEqual(52);
+    }
+    // Each icon shows its name on a hover.
+    await page.getByTestId(TID.navHistory).hover();
+    await expect(page.getByRole('tooltip').filter({ hasText: /^History$/ })).toBeVisible();
+    const hotWater = machineRow(page).getByTestId(TID.hotWaterButton);
+    if (width >= 960) {
+      // The row keeps its labels, beside the machine's state.
+      await expect(hotWater).toHaveText('Hot water');
+    } else {
+      // An iPad upright: the row's icons alone, named, each its name on a hover.
+      await expect(hotWater).toHaveText('');
+      await expect(hotWater).toHaveAccessibleName('Hot water');
+      await hotWater.hover();
+      await expect(page.getByRole('tooltip').filter({ hasText: /^Hot water$/ })).toBeVisible();
+    }
+    await expect(bar.getByTestId(TID.barStateWord)).toBeInViewport({ ratio: 1 });
+    // Everything in the bar fits.
+    for (const id of [TID.machineRow, TID.decaidSettings, TID.exitToSkins]) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
+    expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
-  // The row keeps its labels, and everything in the bar fits.
-  await expect(machineRow(page).getByTestId(TID.hotWaterButton)).toHaveText('Hot water');
-  for (const id of [TID.machineRow, TID.decaidSettings, TID.exitToSkins]) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
-  expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

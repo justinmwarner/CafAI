@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Workflow } from '../src/api/types.ts';
 import type { CafaiMockWindow } from '../mock/browser.ts';
 import { TID } from '../src/ui/testIds.ts';
-import { decaidRequests, openApp, pullShot, statsCard } from './helpers.ts';
+import { decaidRequests, machineRow, openApp, pullShot, statsCard } from './helpers.ts';
 
 /**
  * Decaid's features in CafAI (spec section 6), in every layout: Connect for
@@ -79,29 +79,42 @@ test('Connect brings a machine and a scale that dropped off back, one device at 
   expect(connects.map((request) => request.body)).toEqual([{ deviceId: ids.machine }, { deviceId: ids.scale }]);
 });
 
-test('after Sleep then Wake the stats card counts down the minutes until the machine is ready', async ({ page }) => {
+test('after Sleep then Wake in the top bar, the bar and the stats card count down the minutes until the machine is ready', async ({ page }) => {
   await openApp(page, '#/', SLOW);
   const card = statsCard(page);
   const state = card.getByTestId(TID.machineState);
-  const sleepWake = card.getByTestId(TID.sleepWakeButton);
+  const sleepWake = machineRow(page).getByTestId(TID.sleepWakeButton);
   const readyIn = card.getByTestId(TID.timeToReady);
+  const bar = page.getByRole('banner');
+  const barState = bar.getByTestId(TID.barStateWord);
+  const barReadyIn = bar.getByTestId(TID.barReadyIn);
   await expect(state).toHaveText('Ready');
+  await expect(barState).toHaveText('Ready');
   await expect(readyIn).toHaveCount(0);
+  await expect(barReadyIn).toHaveCount(0);
 
   await sleepWake.click();
   await expect(state).toHaveText('Sleeping');
+  await expect(barState).toHaveText('Sleeping');
   await expect(sleepWake).toHaveAccessibleName('Wake');
+  await expect(sleepWake).toBeEnabled();
   await sleepWake.click();
 
   // Warming up, the machine says Heating, and time-to-ready's estimate adds the minutes at the end of the line.
   await expect(state).toHaveText('Heating');
+  await expect(barState).toHaveText('Heating');
   await expect(readyIn).toBeVisible();
   await expect(readyIn).toHaveText(/^Ready in about [1-5] min$/);
+  await expect(barReadyIn).toBeVisible();
+  await expect(barReadyIn).toHaveText(/^Ready in about [1-5] min$/);
   // It follows the plugin's estimate down...
   await expect(readyIn).toHaveText('Ready in under a minute', { timeout: 30_000 });
+  await expect(barReadyIn).toHaveText('Ready in under a minute');
   // ...and goes once the machine is ready.
   await expect(state).toHaveText('Ready', { timeout: 30_000 });
+  await expect(barState).toHaveText('Ready');
   await expect(readyIn).toHaveCount(0);
+  await expect(barReadyIn).toHaveCount(0);
 });
 
 test('Next step moves the shot on to its next step, at once and once per tap', async ({ page }) => {

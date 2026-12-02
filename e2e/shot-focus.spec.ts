@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { CafaiMockWindow } from '../mock/browser.ts';
 import { TID } from '../src/ui/testIds.ts';
-import { composerField, goTo, isPhone, machineRow, openApp, pullShot, pullShotOnMachine, saveApiKey, sendChat } from './helpers.ts';
+import { composerField, goTo, isPhone, machineRow, openApp, pullShot, pullShotOnMachine, saveApiKey, sendChat, statsCard } from './helpers.ts';
 
 /**
  * Shot focus (D85), in every layout. A shot that starts shows itself: the
@@ -300,16 +300,20 @@ test.describe('the machine from a keyboard', () => {
     expect(await row.evaluate((group) => getComputedStyle(group).outlineStyle)).toBe('none');
   });
 
-  test('Sleep and Wake on the stats card keep the focus', async ({ page }) => {
+  test("the top bar's Sleep, held as Wake, hands the focus to the row, and a held Enter wakes nothing", async ({ page }) => {
     await openApp(page, '#/', 1);
-    const button = page.getByTestId(TID.sleepWakeButton);
+    const row = machineRow(page);
+    const button = row.getByTestId(TID.sleepWakeButton);
     await tabTo(page, button);
-    await page.keyboard.press('Enter');
-    await expect(machineRow(page).getByRole('button', { name: 'Wake' })).toBeVisible();
+    await page.keyboard.down('Enter');
     await expect(button).toHaveAccessibleName('Wake');
-    await expect(button).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(button).toHaveAccessibleName('Sleep');
+    for (let i = 0; i < 5; i += 1) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(row).toBeFocused();
+    expect((await commands(page)).filter((command) => command === 'sleeping' || command === 'idle')).toEqual(['sleeping']);
+    // Once it is live, Tab goes on into the row: Wake is all there is.
+    await expect(button).toBeEnabled();
+    await page.keyboard.press('Tab');
     await expect(button).toBeFocused();
   });
 
@@ -317,6 +321,7 @@ test.describe('the machine from a keyboard', () => {
     await openApp(page, '#/', 1);
     await page.getByTestId(TID.sleepWakeButton).click();
     const wake = machineRow(page).getByRole('button', { name: 'Wake' });
+    await expect(wake).toBeEnabled();
     await tabTo(page, wake);
     await page.keyboard.press('Enter');
     await expect(machineRow(page).getByTestId(TID.espressoButton)).toBeEnabled();
@@ -326,9 +331,9 @@ test.describe('the machine from a keyboard', () => {
   test('a shot started on the machine takes the screen, and Tab is Stop', async ({ page }) => {
     await openApp(page, '#/', 1);
     const row = machineRow(page);
-    // Somewhere in the coach's pane, which the shot hides.
+    // Somewhere in the coach's pane, which the shot hides: the stats card's Tare.
     await page.keyboard.press('Tab');
-    await page.getByTestId(TID.sleepWakeButton).focus();
+    await statsCard(page).getByTestId(TID.tareButton).focus();
     await pullShotOnMachine(page);
     await expect(page).toHaveURL(/#\/shot$/);
     await expect(row).toBeFocused();
