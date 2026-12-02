@@ -5667,3 +5667,28 @@ QA-0015).
   - Narrower than 480 px (a phone held upright) the row has no room to
     spare. There it is the arrow and the count alone, 48 px, and Need help?
     reads Help (still named "Need help?"), so the row keeps to one line.
+
+- **D-QAC-5. A control pressed from the keyboard that goes or is held hands
+  the focus on.** Use this, a taste chip, the change card's Confirm and Not
+  now, the details card's Confirm, Type the details, Stop on a slow reply,
+  Retry: each turns into text or is held while the coach works, and the
+  browser dropped the focus to the page. One watcher on the coach's screen
+  (`src/ui/chat/keyboardPlace.ts`) covers them all, and any card added
+  later, rather than a hook in each card.
+  - The focus goes to the message the control was in: x-chat's own stop in
+    the thread, with its ring, so the next Tab goes on into what came of
+    it. When that message went too (the thinking row, a bag switched), to
+    the newest one. From Send, back to the message box. From Type the
+    details, on to the Name of the card it opens.
+  - Not to the message box after every card: a focused text field counts
+    as typing, which hides a phone's tabs and keeps a shot started on the
+    machine from taking the screen (useShotFocus.ts).
+  - Only while the barista works from a keyboard (D-QAC-1's
+    keyboardModality.ts): after a tap nothing moves, so no phone keyboard
+    and no ring. Never while anything else has the focus, so never from
+    someone typing.
+  - A key still held as the focus moves does nothing more where it landed.
+    Enter on a message takes x-chat into its first control, and a repeat
+    would press that.
+  - Not here: Stop in the machine row returns to the coach with the focus on
+    the page, and the API key field in Settings; both are outside the chat.

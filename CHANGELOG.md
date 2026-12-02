@@ -35,6 +35,9 @@ workflow checks against it. Settings > About shows the version you run.
   so Tab is Stop; before, it was the third Tab stop, after Next step.
 ### The coach's chat
 
+- **The keyboard keeps its place in the chat.** After Use this, a taste
+  answer, Confirm or Type the details, the focus moves on to the card (or
+  the bag's Name) instead of being lost. A tap moves nothing.
 - **The way back to the latest message no longer covers the chat.** The
   floating arrow sat on a card's words or a field on a phone; it is now
   "Latest" (or "2 new") in the row above the message box.

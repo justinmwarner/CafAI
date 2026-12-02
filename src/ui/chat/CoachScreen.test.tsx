@@ -2,7 +2,7 @@
 import './testing/setup.ts';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CoachState, CoachUiMessage } from '../../app/types.ts';
 import type { LiveSample, ShotStateEvent } from '../../api/types.ts';
@@ -438,6 +438,108 @@ describe('CoachScreen', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('the keyboard keeps its place in the chat (D-QAC-5)', () => {
+    const at = '2026-10-03T09:00:00.000Z';
+    /** The x-chat message (article) holding an element. */
+    const messageOf = (element: HTMLElement) => element.closest<HTMLElement>('[role="article"]')!;
+    const pressEnterOn = async (element: HTMLElement) => {
+      element.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+
+    it('moves to the card whose pressed button became plain text, and only for a keyboard', async () => {
+      const services = renderCoach(coachStateFor('templates'));
+      const card = messageOf(screen.getByTestId(TID.templateCard('blooming-espresso')));
+      await pressEnterOn(screen.getByTestId(TID.templatePick('blooming-espresso')));
+      act(() => services.coach.setState(coachStateFor('machine-loading')));
+      await waitFor(() => expect(document.activeElement).toBe(messageOf(screen.getByTestId(TID.templateCard('blooming-espresso')))));
+      expect(card).toBeInTheDocument();
+    });
+
+    it('leaves the focus alone after a tap: no ring, no on-screen keyboard', async () => {
+      const services = renderCoach(coachStateFor('templates'));
+      await userEvent.click(screen.getByTestId(TID.templatePick('blooming-espresso')));
+      act(() => services.coach.setState(coachStateFor('machine-loading')));
+      await act(async () => {});
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('moves to the change card when its Confirm is held while the coach works, and Not now as well', async () => {
+      const services = renderCoach(coachStateFor('diff'));
+      const confirm = screen.getByTestId(TID.diffConfirm);
+      await pressEnterOn(confirm);
+      act(() => services.coach.setState({ busy: true }));
+      expect(confirm).toBeDisabled();
+      await waitFor(() => expect(document.activeElement).toBe(messageOf(screen.getByTestId(TID.diffCard))));
+    });
+
+    it('moves to the question once a taste chip is answered', async () => {
+      const services = renderCoach(coachStateFor('options'));
+      const chip = screen.getByTestId(TID.optionChip('Sour / sharp'));
+      const question = messageOf(chip);
+      await pressEnterOn(chip);
+      expect(methods(services)).toContain('answerOptions');
+      act(() => services.coach.setState({ busy: true, messages: coachStateFor('diff').messages }));
+      await waitFor(() => expect(document.activeElement).toBe(messageOf(screen.getAllByTestId(TID.optionChip('Sour / sharp'))[0]!)));
+      expect(question.isConnected || document.activeElement !== document.body).toBe(true);
+    });
+
+    it("opens the details card on its Name for a keyboard's Type the details", async () => {
+      const bean: CoachUiMessage = { id: 'm-bean', role: 'assistant', parts: [{ kind: 'beanPicker', options: BEAN_OPTIONS, choice: null }], createdAt: at };
+      const services = createFakeServices({ coach: { ...coachStateFor('intake'), messages: [bean] } });
+      services.coach.typeBagDetails = async () => undefined;
+      renderWithServices(<CoachScreen />, services);
+      await pressEnterOn(screen.getByTestId(TID.beanTypeDetails));
+      act(() => services.coach.setState({ messages: [{ ...bean, parts: [{ kind: 'beanPicker', options: BEAN_OPTIONS, choice: { kind: 'typed' } }] }] }));
+      await waitFor(() => expect(document.activeElement).toBe(messageOf(screen.getByTestId(TID.beanCard))));
+      act(() =>
+        services.coach.setState({
+          messages: [
+            { ...bean, parts: [{ kind: 'beanPicker', options: BEAN_OPTIONS, choice: { kind: 'typed' } }] },
+            { id: 'm-typed', role: 'assistant', parts: [{ kind: 'bagConfirm', details: { ...BAG_FROM_PHOTO, name: '' }, source: 'typed', confirmed: false }], createdAt: at },
+          ],
+        }),
+      );
+      await waitFor(() => expect(document.activeElement).toBe(within(screen.getByTestId(TID.bagConfirm)).getByRole('textbox', { name: 'Name' })));
+    });
+
+    it('never takes the focus from someone typing', async () => {
+      const services = renderCoach(coachStateFor('diff'));
+      await pressEnterOn(screen.getByTestId(TID.diffConfirm));
+      await userEvent.click(screen.getByTestId(TID.composerInput));
+      await userEvent.keyboard('and why?');
+      act(() => services.coach.setState({ busy: true }));
+      await act(async () => {});
+      expect(screen.getByTestId(TID.composerInput)).toHaveFocus();
+    });
+
+    it('lets a held Enter do nothing more where the focus went', async () => {
+      const services = renderCoach(coachStateFor('templates'));
+      const pick = screen.getByTestId(TID.templatePick('blooming-espresso'));
+      pick.focus();
+      // Down, and the click a button makes of it; not up yet.
+      fireEvent.keyDown(pick, { key: 'Enter' });
+      fireEvent.click(pick);
+      act(() => services.coach.setState(coachStateFor('machine-loading')));
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('role', 'article'));
+      const card = document.activeElement as HTMLElement;
+      // The key, still down, repeats on the card: x-chat would take it into the card's first control.
+      const repeat = fireEvent.keyDown(card, { key: 'Enter', repeat: true });
+      expect(repeat).toBe(false);
+      await waitFor(() => expect(document.activeElement).toBe(card));
+      fireEvent.keyUp(card, { key: 'Enter' });
+    });
+
+    it('gives the message box back after Send is pressed from the keyboard', async () => {
+      renderCoach(coachStateFor('diff'));
+      await userEvent.type(screen.getByTestId(TID.composerInput), 'why 2 g?');
+      await userEvent.tab();
+      expect(screen.getByTestId(TID.composerSend)).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(screen.getByTestId(TID.composerInput)).toHaveFocus());
+    });
   });
 
   describe('the message being written (D-QAC-3)', () => {

@@ -3,7 +3,7 @@
  * CoachState and calls the controller; it keeps no coaching state itself.
  * The stats card's place (statsCard.ts) is screen state, never the coach's.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -34,6 +34,7 @@ import type { ClockFormat } from '../clock.ts';
 import { composerDraftsFor } from './composerDrafts.ts';
 import { formatDateTime } from './format.ts';
 import { fromKeyboard } from './keyboardModality.ts';
+import { useKeyboardPlace } from './keyboardPlace.ts';
 import type { OptionsPart } from './parts/types.ts';
 import { statsCardFor, statsCardShown } from './statsCard.ts';
 import { UsagePrompt } from '../usage/UsagePrompt.tsx';
@@ -455,9 +456,12 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
   }
 
   const showHeader = ready && hasApiKey && (activeBag !== null || listedBags.length > 0);
+  // A control pressed from the keyboard that goes or is held: the focus goes on, not to the page (D-QAC-5).
+  const screenRef = useRef<HTMLDivElement | null>(null);
+  useKeyboardPlace(screenRef);
 
   return (
-    <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+    <Box ref={screenRef} sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {showHeader ? (
         <Stack
           direction="row"
