@@ -17,7 +17,6 @@ import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import KeyIcon from '@mui/icons-material/Key';
 import LocalCafeIcon from '@mui/icons-material/LocalCafe';
-import UndoIcon from '@mui/icons-material/Undo';
 import type { Bag, ProfileVersion } from '../../storage/types.ts';
 import type { CoachPhase, CoachUiMessage } from '../../app/types.ts';
 import { useClockFormat, useCoach, useServices, useTelemetry } from '../../app/services.tsx';
@@ -232,7 +231,7 @@ interface HeaderActionProps {
   onClick: () => void;
 }
 
-/** Undo or New bag in the bag header: a labelled tonal button, or on a phone the icon alone. */
+/** New bag in the bag header: a labelled tonal button, or on a phone the icon alone. */
 function HeaderAction({ iconOnly, label, icon, testId, disabled, onClick }: HeaderActionProps) {
   if (iconOnly) {
     return (
@@ -368,7 +367,6 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
   const waitNote = useCoach((s) => s.waitNote ?? null);
   const error = useCoach((s) => s.error);
   const onComputer = useCoachRunsOnComputer();
-  const canUndo = useCoach((s) => s.canUndo);
   // A shot belongs to the bag on screen: no switching while it is pulled.
   const shotRunning = useTelemetry(isShotRunning);
   // The app-wide shot recording: its finished shot (if any) is the one card that may open the big graph.
@@ -426,7 +424,6 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
           messages={messages}
           busy={busy}
           placeholder={placeholder}
-          canUndo={canUndo}
           drafts={drafts}
           bagId={bagId}
           graphShotId={finishedShotId}
@@ -435,7 +432,6 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
           onAnswerOptions={(requestId, selected, otherText) => fire(coach.answerOptions(requestId, selected, otherText))}
           onConfirm={(requestId) => fire(coach.confirmChange(requestId))}
           onDecline={(requestId) => fire(coach.declineChange(requestId))}
-          onUndo={() => fire(coach.undo())}
           onRateShot={(shotId, verdict) => fire(coach.rateShot(shotId, verdict))}
           onShotTds={(shotId, tdsPct) => fire(coach.setShotTds(shotId, tdsPct))}
           onPickBean={(batchId) => fire(coach.pickBean(batchId))}
@@ -483,16 +479,6 @@ export function CoachScreen({ settingsHref = '#/settings/coach' }: CoachScreenPr
           <BagPicker bags={listedBags} activeBag={activeBag} disabled={busy || shotRunning} />
           {activeBag ? <VersionText version={activeVersion} bagName={activeBag.name} /> : null}
           <Box sx={{ flex: '1 0 0', minWidth: 0 }} />
-          {canUndo && showChat ? (
-            <HeaderAction
-              iconOnly={phone}
-              label="Undo"
-              icon={<UndoIcon />}
-              testId={TID.undoButton}
-              disabled={busy}
-              onClick={() => fire(coach.undo())}
-            />
-          ) : null}
           {activeBag ? (
             <HeaderAction
               iconOnly={phone}

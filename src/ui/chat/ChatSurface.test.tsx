@@ -7,7 +7,6 @@ import type { CoachUiMessage } from '../../app/types.ts';
 import { TID } from '../testIds.ts';
 import {
   ChatSurface,
-  latestAppliedDiffId,
   THINKING_NOTE_AFTER_S,
   THINKING_SLOW_AFTER_S,
   toChatMessages,
@@ -56,14 +55,12 @@ function renderSurface(props: Partial<ChatSurfaceProps> = {}) {
     onAnswerOptions: vi.fn(),
     onConfirm: vi.fn(),
     onDecline: vi.fn(),
-    onUndo: vi.fn(),
     onRateShot: vi.fn(),
   };
   const all: ChatSurfaceProps = {
     messages: conversation('diff'),
     busy: false,
     placeholder: 'Ask the coach',
-    canUndo: false,
     ...handlers,
     ...props,
   };
@@ -307,23 +304,11 @@ describe('ChatSurface', () => {
     expect(within(screen.getByTestId(TID.shotCard)).getByTestId(TID.visualizerLink)).toHaveAttribute('href', url);
   });
 
-  it('offers Undo only on the latest applied card, and only when undo is possible', async () => {
-    const applied = conversation('applied');
-    const older = applied.map((m) =>
-      m.parts.some((p) => p.kind === 'diff')
-        ? { ...m, id: 'older', parts: m.parts.map((p) => (p.kind === 'diff' ? { ...p, requestId: 'tu-old' } : p)) }
-        : m,
-    );
-    const messages = [...older.filter((m) => m.id === 'older'), ...applied];
-    const { handlers, rerender } = renderSurface({ messages, canUndo: true });
-    const cards = screen.getAllByTestId(TID.diffCard);
-    expect(cards).toHaveLength(2);
-    expect(within(cards[0]!).queryByTestId(TID.diffUndo)).toBeNull();
-    await userEvent.click(within(cards[1]!).getByTestId(TID.diffUndo));
-    expect(handlers.onUndo).toHaveBeenCalledTimes(1);
-
-    rerender({ messages, canUndo: false });
-    expect(screen.queryByTestId(TID.diffUndo)).toBeNull();
+  it('offers no Undo on an applied card: the coach brings an earlier version back (D-QAU-1)', () => {
+    renderSurface({ messages: conversation('applied') });
+    const card = screen.getByTestId(TID.diffCard);
+    expect(card).toHaveAttribute('data-status', 'applied');
+    expect(within(card).queryByRole('button', { name: /undo/i })).toBeNull();
   });
 
   it('never turns model text into HTML', () => {
@@ -543,15 +528,13 @@ describe('ChatSurface: the stats card and the Stats prompt', () => {
     expect(screen.getAllByText('Coach')).toHaveLength(1);
   });
 
-  it('leaves Graph and Undo on the newest real cards', () => {
+  it('leaves Graph on the newest real cards', () => {
     renderSurface({
       messages: conversation('applied'),
       statsCard: true,
-      canUndo: true,
       graphShotId: 'shot-1',
       onOpenGraph: vi.fn(),
     });
-    expect(screen.getByTestId(TID.diffUndo)).toBeInTheDocument();
     expect(within(screen.getByTestId(TID.shotCard)).getByTestId(TID.openShotGraph)).toBeInTheDocument();
   });
 
@@ -894,9 +877,3 @@ describe('toChatMessages', () => {
   });
 });
 
-describe('latestAppliedDiffId', () => {
-  it('finds the most recent applied diff', () => {
-    expect(latestAppliedDiffId(conversation('applied'))).toBe('tu-adjust');
-    expect(latestAppliedDiffId(conversation('diff'))).toBeNull();
-  });
-});

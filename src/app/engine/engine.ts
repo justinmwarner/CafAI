@@ -1,6 +1,6 @@
 /**
  * The coach engine: turns app events (new bag, a tap, a finished shot, a
- * confirm or undo) into conversation turns, uploads, and stored records.
+ * confirm or decline) into conversation turns, uploads, and stored records.
  *
  * - One bag = one conversation with an append-only API transcript.
  * - UI tools (template cards, option chips, the change diff) stop the model
@@ -57,8 +57,8 @@
  *   exception: they are never stored.
  * - Each coach step is counted for usage sharing (D213): a message, a
  *   bag's first details, a load, a shot read, a taste, a confirmed change or
- *   a kept recipe, an undo, a fun fact, a coach error. It goes nowhere unless
- *   the build and the device share.
+ *   a kept recipe, a version brought back, a fun fact, a coach error. It
+ *   goes nowhere unless the build and the device share.
  *
  * Turn conventions: docs/briefs/ENGINE_PROTOCOL.md.
  */
@@ -170,7 +170,6 @@ import {
   textBlock,
   toolResult,
   unansweredToolUses,
-  undoBlock,
   awaitingModel,
   type AdjustmentResultPayload,
   type GrinderOfferResultPayload,
@@ -614,21 +613,6 @@ function taggedVersionId(context: WorkflowContext | undefined): string | null {
   return typeof versionId === 'string' ? versionId : null;
 }
 
-/**
- * Whether this iteration's confirmed change made `version`: a shot on the
- * version's parent, applied, with the very change the version records. The
- * latest applied shot on the parent is not always it: only a profile change
- * makes a version, so a by-hand grind or dose move or a kept recipe never is,
- * and a change confirmed from a typed request was recorded on no iteration.
- */
-function madeVersion(iteration: IterationRecord, version: ProfileVersion): boolean {
-  const { change } = iteration;
-  const made = version.change;
-  if (iteration.outcome !== 'applied' || change?.variable !== 'profile' || !made) return false;
-  if (version.parentVersionId === null || iteration.profileVersionId !== version.parentVersionId) return false;
-  return change.variable === made.variable && change.lever === made.lever && change.from === made.from && change.to === made.to;
-}
-
 function describe(error: unknown): string {
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' && error.message) {
     return error.message;
@@ -660,7 +644,6 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
     busy: false,
     hasApiKey: false,
     error: null,
-    canUndo: false,
     activeLoad: null,
     machineTick: 0,
     restoredFromBackup: deps.restoredFromBackup ?? false,
@@ -790,11 +773,6 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
     return 'awaiting_shot';
   }
 
-  function canUndo(s: Session | null): boolean {
-    const current = activeVersion(s);
-    return Boolean(current && current.parentVersionId && current.change && current.status === 'active');
-  }
-
   /** How far the active version's load got (D55); null when CafAI has not loaded it since it started. */
   function activeLoad(s: Session | null): LoadStatus | null {
     const version = activeVersion(s);
@@ -818,7 +796,6 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
       activeVersion: activeVersion(session),
       versions: session ? [...session.versions].sort((a, b) => a.version - b.version) : [],
       phase: computePhase(session),
-      canUndo: !state.busy && canUndo(session),
       activeLoad: activeLoad(session),
     };
     for (const listener of [...listeners]) listener();
@@ -1852,6 +1829,9 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
       scaleConnected: telemetry.getState().scaleConnected,
       grinderSetting: settings.grinderSetting,
       grinder: grinderInfo(),
+      // Any of them can come back (D-QAU-2), as a new version through the change card.
+      versions: s.versions,
+      activeVersion: current.version,
     };
   }
 
@@ -3254,7 +3234,8 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
     try {
       const current = activeVersion(s);
       if (plan.createsVersion && plan.newProfile && current) {
-        const template = coach.getTemplate(current.templateId);
+        // A version brought back keeps its own template (D-QAU-2); a lever change, the active one's.
+        const template = coach.getTemplate(plan.templateId ?? current.templateId);
         if (!template) throw new Error('The template of the active version is missing.');
         versionNumber = Math.max(...s.versions.map((v) => v.version)) + 1;
         title = coach.versionTitle(s.bag.name, versionNumber);
@@ -3332,7 +3313,7 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
         });
       }
       setMessages(setDiffStatus(state.messages, requestId, 'applied'));
-      usage.track(plan.variable === 'none' ? 'recipe_kept' : 'change_confirmed');
+      usage.track(plan.variable === 'none' ? 'recipe_kept' : plan.variable === 'version' ? 'version_restored' : 'change_confirmed');
     } catch (error) {
       // Nothing changed in Decaid (a shot was running, Decaid refused): keep
       // the proposal open so Confirm can simply be tapped again.
@@ -3457,52 +3438,6 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
     emit();
     const payload: GrinderOfferResultPayload = { added: false, reason: 'The user chose not to add it.' };
     await sendUser(s, new Map([[call.id, toolResult(call.id, payload)]]), { answered: false, note: 'Not answered.' }, [], 'other');
-  }
-
-  async function undo(): Promise<void> {
-    const s = session;
-    if (!s || !canUndo(s)) return;
-    const current = activeVersion(s)!;
-    const parent = s.versions.find((v) => v.id === current.parentVersionId);
-    if (!parent) return;
-    state = { ...state, busy: true, error: null };
-    emit();
-    let workflow: Workflow;
-    try {
-      workflow = await activate(s, parent.id, parent.profile);
-    } catch (error) {
-      state = { ...state, busy: false };
-      setError(`Could not go back to ${parent.title}: ${describe(error)}`, undo);
-      emit();
-      return;
-    }
-    await saveVersions(s, [
-      { ...current, status: 'undone' },
-      { ...parent, status: 'active' },
-    ]);
-    await persistBag(s, { activeVersionId: parent.id });
-    const iterations = await bagIterations(s);
-    const maker = [...iterations].reverse().find((i) => madeVersion(i, current));
-    if (maker) await putIteration({ ...maker, outcome: 'undone' });
-    setMessages(
-      updatePart(
-        state.messages,
-        (part) => part.kind === 'diff' && part.status === 'applied' && part.versionLabel === current.title,
-        (part) => (part.kind === 'diff' ? { ...part, status: 'undone' } : part),
-      ),
-    );
-    addMessage('system', [noticePart('info', `Back on ${parent.title}.`)]);
-    usage.track('change_undone');
-    reportLoad(parent.id, parent.title, await confirmOnMachine(parent.id, parent.title, workflow.profile));
-    state = { ...state, busy: false };
-    emit();
-    await sendUser(
-      s,
-      new Map(),
-      { answered: false, note: 'The user undid the last change.' },
-      [undoBlock({ from: current.version, to: parent.version, title: parent.title })],
-      'undo',
-    );
   }
 
   async function rateShot(shotId: string, verdict: ShotVerdict): Promise<void> {
@@ -3738,7 +3673,6 @@ export function createCoachEngine(deps: EngineDeps): CoachEngine {
     answerOptions: (requestId, selected, otherText) => enqueue(() => answerOptions(requestId, selected, otherText)),
     confirmChange: (requestId) => enqueue(() => confirmChange(requestId)),
     declineChange: (requestId) => enqueue(() => declineChange(requestId)),
-    undo: () => enqueue(() => undo()),
     rateShot: (shotId, verdict) => enqueue(() => rateShot(shotId, verdict)),
     setShotTds: (shotId, tdsPct) => enqueue(() => setShotTds(shotId, tdsPct)),
     pickBean: (batchId) => enqueue(() => pickBean(batchId)),

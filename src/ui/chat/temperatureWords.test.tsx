@@ -33,11 +33,11 @@ const diff = (overrides: Partial<DiffPart> = {}): DiffPart => ({
   ...overrides,
 });
 
-const handlers = () => ({ onConfirm: vi.fn(), onDecline: vi.fn(), onUndo: vi.fn() });
+const handlers = () => ({ onConfirm: vi.fn(), onDecline: vi.fn() });
 
 describe('the change card in °F', () => {
   it('writes its title, lines, why and what it changes in °F, a change without the 32', () => {
-    renderWithServices(<DiffCard part={diff()} showUndo={false} {...handlers()} />, createFakeServicesIn('fahrenheit'));
+    renderWithServices(<DiffCard part={diff()} {...handlers()} />, createFakeServicesIn('fahrenheit'));
     const card = screen.getByTestId(TID.diffCard);
     expect(within(card).getByRole('heading', { name: 'Raise brew temperature by 1.8 °F' })).toBeInTheDocument();
     expect(within(card).getByText('197.6 °F')).toHaveStyle({ textDecoration: 'line-through' });
@@ -49,7 +49,7 @@ describe('the change card in °F', () => {
 
   it('reads the coach\'s °F words in °C again after a switch back, and CafAI\'s lines as they were kept', async () => {
     const part = diff({ summary: 'Raise brew temperature by 1.8 °F' });
-    const { services } = renderWithServices(<DiffCard part={part} showUndo={false} {...handlers()} />, createFakeServicesIn('fahrenheit'));
+    const { services } = renderWithServices(<DiffCard part={part} {...handlers()} />, createFakeServicesIn('fahrenheit'));
     expect(screen.getByRole('heading', { name: 'Raise brew temperature by 1.8 °F' })).toBeInTheDocument();
     await act(() => services.temperatureUnit.set('celsius'));
     expect(screen.getByRole('heading', { name: 'Raise brew temperature by 1.0 °C' })).toBeInTheDocument();
@@ -58,7 +58,7 @@ describe('the change card in °F', () => {
   });
 
   it('changes nothing for a barista on °C', () => {
-    renderWithServices(<DiffCard part={diff()} showUndo={false} {...handlers()} />, createFakeServices());
+    renderWithServices(<DiffCard part={diff()} {...handlers()} />, createFakeServices());
     expect(screen.getByRole('heading', { name: 'Raise brew temperature by 1 °C' })).toBeInTheDocument();
     expect(screen.getByText('92.0 °C')).toBeInTheDocument();
     expect(screen.getByTestId(TID.diffCard)).not.toHaveTextContent('°F');

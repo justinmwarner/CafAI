@@ -442,7 +442,6 @@ export function coachStateFor(stage: ConversationStage, overrides: Partial<Coach
     messages: conversation(stage),
     busy: stage === 'applying' || stage === 'streaming' || stage === 'machine-loading' || stage === 'shot-search',
     error: null,
-    canUndo: stage === 'applied',
     ...overrides,
   };
 }

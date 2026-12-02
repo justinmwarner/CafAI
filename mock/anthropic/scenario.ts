@@ -963,6 +963,35 @@ function coachFact(facts: readonly FunFact[], bag: BagFacts | null, funFact: Raw
   return fact ? { topic: fact.topic, about: fact.about, fact: fact.text, source: null } : null;
 }
 
+/**
+ * Rule 3d: the version a typed message asks to go back to ("back to v1",
+ * "restore version 2", "v1 again"), or null.
+ */
+export function wantedVersion(text: string): number | null {
+  const match =
+    /\b(?:back|return|revert|restore|bring)\b[^.?!]*?\bv(?:ersion)?\s*(\d+)\b/i.exec(text) ?? /\bv(?:ersion)?\s*(\d+)\s+again\b/i.exec(text);
+  const n = match ? Number(match[1]) : NaN;
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+
+/** Rule 3e: the user asks for a declined change after all. */
+const AFTER_ALL = /\b(?:after all|go ahead|changed my mind|change of heart|apply (?:it|that))\b/i;
+
+/** Rule 3e: the input of the latest propose_adjustment the user declined (Not now), or null. */
+function declinedProposal(messages: Message[]): Raw | null {
+  for (let i = messages.length - 1; i >= 1; i--) {
+    const message = messages[i];
+    if (message?.role !== 'user') continue;
+    for (const block of toolResults(message)) {
+      const payload = parseJson(resultText(block));
+      if (!isRecord(payload) || payload.applied !== false || typeof payload.reason !== 'string') continue;
+      const use = toolUses(messages[i - 1]).find((b) => b.id === block.tool_use_id && b.name === TOOL.proposeAdjustment);
+      if (use && isRecord(use.input)) return use.input;
+    }
+  }
+  return null;
+}
+
 function decide(script: Script): Reply {
   const { messages, voice } = script;
   // 0. A photo of the bag: the canned bag's details, as JSON.
@@ -982,6 +1011,10 @@ function decide(script: Script): Reply {
     // Outside the template's bounds: try the grind instead, or, if that was
     // the grind already, keep the recipe.
     const rejected = toolUses(messages[lastIndex - 1]).find((b) => b.name === TOOL.proposeAdjustment);
+    // A version CafAI cannot bring back (rule 3d): say so, and change nothing.
+    if (isRecord(rejected?.input) && rejected.input.variable === 'version') {
+      return say(voice.restoreRefused({ version: num(rejected.input.value) }));
+    }
     const wasGrind = isRecord(rejected?.input) && rejected.input.variable === 'grind';
     const next: Change = wasGrind ? { kind: 'keepAfterRejectedGrind', input: NO_CHANGE, tips: SAME_PREP } : grindMove(messages, 'finer');
     const facts = changeFacts(messages, next, [], true, script.temperatureUnit);
@@ -1028,6 +1061,37 @@ function decide(script: Script): Reply {
       ],
       stopReason: 'tool_use',
     };
+  }
+
+  // 3d-3e. Asked in words for an earlier version (3d), or for a declined
+  // change after all (3e): a change card again, which the user confirms.
+  const typed = typedTexts(last).join(' ');
+  if (typed !== '' && templatePicked(messages)) {
+    const wanted = wantedVersion(typed);
+    if (wanted !== null) {
+      return {
+        blocks: [
+          { type: 'text', text: voice.restoreLead({ version: wanted }) },
+          {
+            type: 'tool_use',
+            id: script.newToolId(),
+            name: TOOL.proposeAdjustment,
+            input: { variable: 'version', lever: null, value: wanted, grind: null, ...voice.restoreText({ version: wanted }), tips: [] },
+          },
+        ],
+        stopReason: 'tool_use',
+      };
+    }
+    const declined = AFTER_ALL.test(typed) ? declinedProposal(messages) : null;
+    if (declined !== null) {
+      return {
+        blocks: [
+          { type: 'text', text: voice.again() },
+          { type: 'tool_use', id: script.newToolId(), name: TOOL.proposeAdjustment, input: declined },
+        ],
+        stopReason: 'tool_use',
+      };
+    }
   }
 
   // 3c. A question or a request typed past the taste question (rule 7b), or

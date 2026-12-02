@@ -319,10 +319,21 @@ export const DEMO_VOICE: Voice = {
   },
 
   declined: ({ version }) =>
-    `We'll stay on ${bold(`v${version}`)} for now. Tell me what you'd like to try instead, or pull another shot and we'll taste it again.`,
+    `We'll stay on ${bold(`v${version}`)} for now. Tell me what you'd like to try instead, or pull another shot and we'll taste it again. If you change your mind, just ask for this change again.`,
 
   undo: ({ to, title }) =>
     `No harm done: we're back on ${title ? bold(title) : bold(`v${to}`)}. Pull a shot when you're ready and tell me how it tastes; we'll pick up from there.`,
+
+  restoreLead: ({ version }) =>
+    `Of course. Every version is kept, so ${bold(`v${version}`)} can come back as it was. ${bold('Confirm')} loads its recipe as a new version, and nothing changes before you tap it.`,
+  restoreText: ({ version }) => ({
+    summary: `Go back to v${version}`,
+    rationale: `You asked for v${version} again. This brings its recipe back as the newest version, so History keeps every step and you can move on from it later.`,
+    expectedEffect: `The machine runs the recipe of v${version} again; the grind and the dose stay as they are now.`,
+  }),
+  restoreRefused: ({ version }) =>
+    `I can't bring ${version === null ? 'that version' : bold(`v${version}`)} back: it isn't an earlier version of this bag. Nothing changed on the machine; tell me which one you'd like.`,
+  again: () => 'Sure. Here it is again; nothing loads until you tap it.',
 
   fallback: () => "Noted. Pull a shot when you're ready and I'll read its curves with you, or tell me more about the coffee.",
 

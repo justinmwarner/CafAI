@@ -31,7 +31,7 @@ for (const size of SIZES) {
     const picker = page.getByTestId(TID.bagPicker);
     const outline = () => picker.evaluate((el) => `${getComputedStyle(el).outlineStyle} ${getComputedStyle(el).outlineWidth}`);
 
-    await page.getByTestId(TID.undoButton).focus();
+    await page.getByTestId(TID.newBag).focus();
     await page.keyboard.press('Shift+Tab');
     await expect(picker).toBeFocused();
     expect(await outline()).toBe('solid 2px');

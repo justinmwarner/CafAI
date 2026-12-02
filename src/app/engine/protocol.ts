@@ -244,10 +244,6 @@ export const FACT_NOT_DUE = 'Not shown: a fun fact goes once with a shot whose e
 /** A share_fun_fact found unanswered after a reload whose fact is not in the chat: it is not shown now. */
 export const FACT_NOT_SHOWN_AGAIN = { shown: false, note: 'CafAI reloaded before answering this call; the fact is not shown again.' } as const;
 
-export function undoBlock(payload: { from: number; to: number; title: string }): TextBlock {
-  return textBlock(`${EVENT.undo}\n${JSON.stringify(payload)}`);
-}
-
 export interface TemplatePickedPayload {
   picked: string;
   version: 1;

@@ -320,6 +320,8 @@ function describeProposal(proposal: IterationRecord['proposal']): string | null 
     }
     case 'none':
       return 'none (keep everything)';
+    case 'version':
+      return `back to v${proposal.value ?? '?'}`;
   }
 }
 

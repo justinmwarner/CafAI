@@ -10,7 +10,7 @@
  * History says it was kept. Then Kiambu AA (Kenya,
  * washed, light): Blooming Espresso over four shots, with a hotter v2, a
  * by-hand grind move, a shot that ran another profile, a slower pour
- * declined, re-offered, applied and undone, a middle way as v4, and the last
+ * declined, re-offered and applied, a middle way as v4, and the last
  * shot measured with a refractometer (D162) and its "How did it taste?"
  * left open for the viewer to answer.
  *
@@ -68,8 +68,7 @@ export type StoryStep =
   | (At & { kind: 'measure'; tdsPct: number })
   | (At & { kind: 'answer'; selected: string[]; other: string | null; coach: CoachReply[] })
   | (At & { kind: 'confirm'; coach: CoachReply[] })
-  | (At & { kind: 'decline'; coach: CoachReply[] })
-  | (At & { kind: 'undo'; coach: CoachReply[] });
+  | (At & { kind: 'decline'; coach: CoachReply[] });
 
 // ---------------------------------------------------------------------------
 // Settings before the story, and the shots
@@ -468,13 +467,6 @@ const slowerLoaded = (messages: readonly LlmMessage[]): CoachTurn => {
   };
 };
 
-const backOnV2 = (messages: readonly LlmMessage[]): CoachTurn => {
-  const undo = latestEvent<{ to: number }>(messages, EVENT.undo);
-  return {
-    text: `We're back on v${num(undo?.to)} at the ${one(lever(messages, 'flow'))} ml/s pour. Tell me what you would like to try, or pull a shot as it is.`,
-  };
-};
-
 const halfway = (messages: readonly LlmMessage[]): CoachTurn => {
   const flow = lever(messages, 'flow');
   const to = Math.round((flow - 0.2) * 10) / 10;
@@ -571,7 +563,6 @@ export const STORY: readonly StoryStep[] = [
   { kind: 'decline', minutesAgo: 35, coach: [keepV2] },
   { kind: 'say', minutesAgo: 33, text: "Actually, let's try the slower pour after all.", coach: [offerAgain] },
   { kind: 'confirm', minutesAgo: 32, coach: [slowerLoaded] },
-  { kind: 'undo', minutesAgo: 30, coach: [backOnV2] },
   { kind: 'say', minutesAgo: 29, text: '1.8 feels like a big jump. Could we meet halfway, at 2.0?', coach: [halfway] },
   { kind: 'confirm', minutesAgo: 28, coach: [halfwayLoaded] },
   { kind: 'shot', minutesAgo: 6, shot: SHOTS.kiambu4, coach: [lastShot] },

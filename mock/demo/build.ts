@@ -232,10 +232,6 @@ export async function buildDemo(nowMs: number): Promise<DemoBuild> {
           await (step.kind === 'confirm' ? engine.confirmChange(card.requestId) : engine.declineChange(card.requestId));
           break;
         }
-        case 'undo':
-          model.expect(step.coach);
-          await engine.undo();
-          break;
       }
       await settle();
       model.done(label);

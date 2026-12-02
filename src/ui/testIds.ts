@@ -80,9 +80,6 @@ export const TID = {
   diffCard: 'diff-card',
   diffConfirm: 'diff-confirm',
   diffCancel: 'diff-cancel',
-  undoButton: 'undo-button',
-  /** Undo on the latest applied diff card (the header has undoButton). */
-  diffUndo: 'diff-undo',
   /** The Why / What it changes block under a change card's decision. */
   diffReason: 'diff-reason',
   shotCard: 'shot-card',

@@ -25,9 +25,9 @@ function part(overrides: Partial<DiffPart> = {}): DiffPart {
   };
 }
 
-function setup(diff: DiffPart, extra: { showUndo?: boolean; disabled?: boolean } = {}) {
-  const handlers = { onConfirm: vi.fn(), onDecline: vi.fn(), onUndo: vi.fn() };
-  renderThemed(<DiffCard part={diff} showUndo={extra.showUndo ?? false} disabled={extra.disabled} {...handlers} />);
+function setup(diff: DiffPart, extra: { disabled?: boolean } = {}) {
+  const handlers = { onConfirm: vi.fn(), onDecline: vi.fn() };
+  renderThemed(<DiffCard part={diff} disabled={extra.disabled} {...handlers} />);
   return handlers;
 }
 
@@ -79,21 +79,30 @@ describe('DiffCard', () => {
     expect(screen.queryByTestId(TID.diffConfirm)).toBeNull();
   });
 
-  it('offers Undo only when asked to', async () => {
-    const handlers = setup(part({ status: 'applied' }), { showUndo: true });
+  it('says where an applied change was saved, with no button: going back is the coach\'s (D-QAU-1)', () => {
+    setup(part({ status: 'applied' }));
     expect(screen.getByText('Saved as Kiambu AA v3')).toBeInTheDocument();
-    await userEvent.click(screen.getByTestId(TID.diffUndo));
-    expect(handlers.onUndo).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('hides Undo on an applied card that is not the latest', () => {
-    setup(part({ status: 'applied' }), { showUndo: false });
-    expect(screen.getByText('Saved as Kiambu AA v3')).toBeInTheDocument();
-    expect(screen.queryByTestId(TID.diffUndo)).toBeNull();
+  it('shows a version brought back as the change it is (D-QAU-2)', () => {
+    setup(
+      part({
+        summary: 'Go back to v1',
+        lines: ['The recipe of Kiambu AA v1', 'Brew temperature: 93.0 °C -> 92.0 °C (every step -1.0 °C)'],
+        versionLabel: 'Kiambu AA v4',
+      }),
+    );
+    const card = screen.getByTestId(TID.diffCard);
+    expect(within(card).getByRole('heading', { name: 'Go back to v1' })).toBeInTheDocument();
+    expect(within(card).getByText('The recipe of Kiambu AA v1')).toBeInTheDocument();
+    expect(within(card).getByText(/saves this as Kiambu AA v4/)).toBeInTheDocument();
+    expect(screen.getByTestId(TID.diffConfirm)).toBeEnabled();
   });
 
   it.each<[DiffStatus, string | RegExp]>([
-    ['declined', 'Not applied. Nothing changed on the machine.'],
+    ['declined', 'Not applied. Nothing changed on the machine. Changed your mind? Ask the coach for it.'],
+    // A card from a chat stored before CafAI dropped Undo (D-QAU-1).
     ['undone', 'Undone. Back on the previous version.'],
   ])('describes the %s status', (status, text) => {
     setup(part({ status }));
@@ -123,7 +132,7 @@ describe('DiffCard', () => {
   });
 
   it('says to pull the next shot the same way once keeping the recipe is confirmed', () => {
-    setup(keep({ status: 'applied' }), { showUndo: true });
+    setup(keep({ status: 'applied' }));
     expect(screen.getByText('Kept. Pull the next shot the same way.')).toBeInTheDocument();
     expect(screen.queryByText(/Make the change/)).toBeNull();
   });

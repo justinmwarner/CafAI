@@ -280,47 +280,35 @@ describe('CoachScreen', () => {
     expect(methods(services)).toEqual(['newBag']);
   });
 
-  it('shows Undo in the header only when the change can be undone', async () => {
-    const services = renderCoach(coachStateFor('shot'));
-    expect(screen.queryByTestId(TID.undoButton)).toBeNull();
-    act(() => services.coach.setState({ canUndo: true }));
-    await userEvent.click(screen.getByTestId(TID.undoButton));
-    expect(methods(services)).toEqual(['undo']);
-  });
-
-  it('keeps Undo and New bag as labelled buttons in the header on a tablet', () => {
-    renderCoach({ ...coachStateFor('shot'), canUndo: true });
-    for (const [testId, label] of [
-      [TID.undoButton, 'Undo'],
-      [TID.newBag, 'New bag'],
-    ] as const) {
-      const button = screen.getByTestId(testId);
-      expect(button).toHaveClass('MuiButton-root');
-      expect(button).toHaveTextContent(label);
-    }
-  });
-
-  it('makes Undo and New bag 48 px icon buttons on a phone, named for screen readers, so the bag header keeps to one row', async () => {
-    setViewport(390, 844);
-    const services = renderCoach({ ...coachStateFor('shot'), canUndo: true });
+  it('has no Undo in the header: the coach brings an earlier version back (D-QAU-1)', () => {
+    renderCoach(coachStateFor('applied'));
     const header = screen.getByRole('banner', { name: 'Bag' });
-    for (const [testId, label] of [
-      [TID.undoButton, 'Undo'],
-      [TID.newBag, 'New bag'],
-    ] as const) {
-      const button = screen.getByTestId(testId);
-      expect(button).toBe(within(header).getByRole('button', { name: label }));
-      expect(button).toHaveClass('MuiIconButton-root');
-      expect(button).not.toHaveClass('MuiButton-root');
-      // The icon alone: no visible label beside it.
-      expect(button).toHaveTextContent('');
-      expect(button.querySelector('svg')).not.toBeNull();
-    }
+    expect(within(header).queryByRole('button', { name: /undo/i })).toBeNull();
+    expect(within(header).getAllByRole('button').map((button) => button.getAttribute('data-testid'))).toEqual([TID.newBag]);
+  });
+
+  it('keeps New bag as a labelled button in the header on a tablet', () => {
+    renderCoach(coachStateFor('applied'));
+    const button = screen.getByTestId(TID.newBag);
+    expect(button).toHaveClass('MuiButton-root');
+    expect(button).toHaveTextContent('New bag');
+  });
+
+  it('makes New bag a 48 px icon button on a phone, named for screen readers, so the bag header keeps to one row', async () => {
+    setViewport(390, 844);
+    const services = renderCoach(coachStateFor('applied'));
+    const header = screen.getByRole('banner', { name: 'Bag' });
+    const button = screen.getByTestId(TID.newBag);
+    expect(button).toBe(within(header).getByRole('button', { name: 'New bag' }));
+    expect(button).toHaveClass('MuiIconButton-root');
+    expect(button).not.toHaveClass('MuiButton-root');
+    // The icon alone: no visible label beside it.
+    expect(button).toHaveTextContent('');
+    expect(button.querySelector('svg')).not.toBeNull();
     expect(header).toHaveStyle({ flexWrap: 'nowrap' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await userEvent.click(screen.getByRole('button', { name: 'New bag' }));
-    expect(methods(services)).toEqual(['undo', 'newBag']);
+    expect(methods(services)).toEqual(['newBag']);
 
     // Rotated or resized back to a tablet: the labelled buttons again.
     act(() => setViewport(1024, 768));
@@ -421,7 +409,6 @@ describe('CoachScreen', () => {
     renderCoach({ ...coachStateFor('applied'), busy: true });
     expect(screen.getByTestId(TID.newBag)).toBeDisabled();
     expect(screen.getByTestId(TID.bagPicker)).toBeDisabled();
-    for (const undo of [...screen.getAllByTestId(TID.undoButton), ...screen.queryAllByTestId(TID.diffUndo)]) expect(undo).toBeDisabled();
   });
 
   it("shows what the coach's reply waits on under Thinking…, as it changes, and passes Stop to the controller (D281, D282)", async () => {

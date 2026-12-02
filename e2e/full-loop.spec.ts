@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import type { CafaiMockWindow } from '../mock/browser.ts';
 import { TID } from '../src/ui/testIds.ts';
 import { everythingDecaidSaw, mirroredText, openApp, pullShot, recordRequests, saveApiKey, sendChat } from './helpers.ts';
 
@@ -70,20 +71,82 @@ test('new bag to confirmed v2 and history', async ({ page }) => {
   expect(JSON.stringify(seen.filter((r) => !isAnthropic(r.url)))).not.toContain('sk-ant-e2e-test');
 });
 
-test('undo returns the machine to the previous version', async ({ page }) => {
+/** Rwanda Huye on D-Flow, one bitter shot: the coach proposes 1 °C cooler. */
+async function throughCoolerProposal(page: Page) {
   await openApp(page);
   await saveApiKey(page);
   await page.getByTestId(TID.navCoach).click();
   await page.getByTestId(TID.newBag).click();
   await sendChat(page, 'Rwanda Huye, medium roast, natural');
   await page.getByTestId(TID.templatePick('d-flow')).click();
-  await expect(page.getByTestId(TID.activeVersion)).toContainText('v1');
+  await expect(page.getByTestId(TID.activeVersion)).toContainText('Rwanda Huye v1');
   await pullShot(page);
   await expect(page.getByTestId(TID.shotCard)).toBeVisible({ timeout: 60_000 });
   await page.getByTestId(TID.optionChip('Bitter / harsh')).click();
-  await page.getByTestId(TID.diffConfirm).click();
-  await expect(page.getByTestId(TID.activeVersion)).toContainText('v2');
+  await expect(pendingCard(page)).toContainText('Lower brew temperature');
+}
 
-  await page.getByTestId(TID.undoButton).first().click();
-  await expect(page.getByTestId(TID.activeVersion)).toContainText('v1');
+/** The change card waiting for Confirm or Not now. */
+const pendingCard = (page: Page) => page.locator(`[data-testid="${TID.diffCard}"][data-status="pending"]`);
+
+/** The brew temperature the mock machine runs now, from Decaid's workflow. */
+async function machineTemperature(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const state = (window as CafaiMockWindow).__CAFAI_MOCK__?.state;
+    if (!state) throw new Error('The mock Decaid is not running.');
+    return (state.getWorkflow().profile as { steps: { temperature: number }[] }).steps[0]!.temperature;
+  });
+}
+
+test('the coach brings v1 back on a change card, and the barista can go forward again (D-QAU-2)', async ({ page }) => {
+  await throughCoolerProposal(page);
+  const v1Temperature = await machineTemperature(page);
+  await page.getByTestId(TID.diffConfirm).click();
+  await expect(page.getByTestId(TID.activeVersion)).toContainText('Rwanda Huye v2');
+  await expect.poll(() => machineTemperature(page)).toBe(v1Temperature - 1);
+  // No Undo anywhere: going back is the coach's.
+  await expect(page.getByRole('button', { name: /undo/i })).toHaveCount(0);
+
+  // Asked in words, the coach offers v1 on a card; nothing loads before Confirm.
+  await sendChat(page, 'Can we go back to v1?');
+  const back = pendingCard(page);
+  await expect(back).toContainText('Go back to v1');
+  await expect(back).toContainText('The recipe of Rwanda Huye v1');
+  await expect(back).toContainText('Rwanda Huye v3');
+  await expect(page.getByTestId(TID.activeVersion)).toContainText('Rwanda Huye v2');
+  await back.getByTestId(TID.diffConfirm).click();
+
+  // v1's recipe on the machine, as v3 in the header.
+  await expect(page.getByTestId(TID.activeVersion)).toContainText('Rwanda Huye v3');
+  await expect.poll(() => machineTemperature(page)).toBe(v1Temperature);
+  await expect(page.getByTestId(TID.chat)).toContainText('Done. v3 is on the machine.');
+
+  // Forward again: v2's recipe, as v4.
+  await sendChat(page, 'Actually, take me back to v2.');
+  await expect(pendingCard(page)).toContainText('Go back to v2');
+  await pendingCard(page).getByTestId(TID.diffConfirm).click();
+  await expect(page.getByTestId(TID.activeVersion)).toContainText('Rwanda Huye v4');
+  await expect.poll(() => machineTemperature(page)).toBe(v1Temperature - 1);
+
+  // History keeps every step, in order.
+  await page.getByTestId(TID.navHistory).click();
+  await page.locator('[data-testid^="history-bag-"]').first().click();
+  await expect(page.getByTestId(TID.historyVersion(3))).toContainText('Go back to v1');
+  await expect(page.getByTestId(TID.historyVersion(4))).toContainText('Go back to v2');
+  await expect(page.getByTestId(TID.historyVersion(4))).toHaveAttribute('data-status', 'active');
+});
+
+test('Not now, then asked again: the coach offers the same change again (D-QAU-3)', async ({ page }) => {
+  await throughCoolerProposal(page);
+  await page.getByTestId(TID.diffCancel).click();
+  const declined = page.locator(`[data-testid="${TID.diffCard}"][data-status="declined"]`);
+  await expect(declined).toContainText('Changed your mind? Ask the coach for it.');
+  await expect(page.getByTestId(TID.chat)).toContainText('OK, we keep v1 as it is.');
+  await expect(page.getByTestId(TID.activeVersion)).toContainText('Rwanda Huye v1');
+
+  await sendChat(page, 'Actually, go ahead with it after all.');
+  const again = pendingCard(page);
+  await expect(again).toContainText('Lower brew temperature');
+  await again.getByTestId(TID.diffConfirm).click();
+  await expect(page.getByTestId(TID.activeVersion)).toContainText('Rwanda Huye v2');
 });

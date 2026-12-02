@@ -78,7 +78,6 @@ export interface ChatSurfaceProps {
   /** Block sending for another reason (e.g. no API key); typing stays allowed. */
   inputDisabled?: boolean;
   placeholder: string;
-  canUndo: boolean;
   /** Keeps what is being written for each bag (composerDrafts.ts). Without it, or without a bag, the draft lives and dies with the chat. */
   drafts?: ComposerDrafts;
   /** The bag whose chat this is, so its draft. */
@@ -90,7 +89,6 @@ export interface ChatSurfaceProps {
   onAnswerOptions(requestId: string, selected: string[], otherText: string | null): void;
   onConfirm(requestId: string): void;
   onDecline(requestId: string): void;
-  onUndo(): void;
   /** A word tapped under "Compared with ...?" on a shot card (D126). */
   onRateShot(shotId: string, verdict: ShotVerdict): void;
   /** A TDS saved (or removed, null) on a shot card (D162). Without it the cards offer no Add. */
@@ -207,22 +205,6 @@ export function toChatMessages(messages: readonly CoachUiMessage[], busy: boolea
   return result;
 }
 
-/**
- * The request id of the most recent applied diff that created a profile
- * version: only that card may offer Undo, because Undo reverts the version.
- * A manual change (grind, dose) creates no version, so it never offers one.
- */
-export function latestAppliedDiffId(messages: readonly CoachUiMessage[]): string | null {
-  for (let i = messages.length - 1; i >= 0; i -= 1) {
-    const parts = messages[i]?.parts ?? [];
-    for (let j = parts.length - 1; j >= 0; j -= 1) {
-      const part = parts[j];
-      if (part?.kind === 'diff' && part.status === 'applied' && part.versionLabel !== null) return part.requestId;
-    }
-  }
-  return null;
-}
-
 // ---------------------------------------------------------------------------
 // Part rendering
 // ---------------------------------------------------------------------------
@@ -232,7 +214,6 @@ interface PartActions {
   answerOptions(requestId: string, selected: string[], otherText: string | null): void;
   confirm(requestId: string): void;
   decline(requestId: string): void;
-  undo(): void;
   rateShot(shotId: string, verdict: ShotVerdict): void;
   shotTds(shotId: string, tdsPct: number | null): void;
   openGraph(): void;
@@ -251,8 +232,6 @@ interface PartActions {
 
 interface PartsContextValue {
   busy: boolean;
-  canUndo: boolean;
-  latestAppliedDiff: string | null;
   /** The shot whose card may show Graph; compared against each shot part's id. */
   graphShotId: string | null;
   /** Whether a graph handler was given at all (ShotView still gates on graphShotId matching). */
@@ -319,17 +298,15 @@ function OptionsView({ data }: { data: unknown }) {
 }
 
 function DiffView({ data }: { data: unknown }) {
-  const { busy, canUndo, latestAppliedDiff, actions } = usePartsContext();
+  const { busy, actions } = usePartsContext();
   const part = cardOf(data, 'diff');
   if (!part) return null;
   return (
     <DiffCard
       part={part}
       disabled={busy}
-      showUndo={canUndo && latestAppliedDiff === part.requestId}
       onConfirm={() => actions.confirm(part.requestId)}
       onDecline={() => actions.decline(part.requestId)}
-      onUndo={actions.undo}
     />
   );
 }
@@ -772,7 +749,6 @@ export function ChatSurface(props: ChatSurfaceProps) {
     busy,
     inputDisabled = false,
     placeholder,
-    canUndo,
     graphShotId = null,
     onOpenGraph,
     statsCard = false,
@@ -837,7 +813,6 @@ export function ChatSurface(props: ChatSurfaceProps) {
       ),
       confirm: act((requestId: string) => propsRef.current.onConfirm(requestId)),
       decline: act((requestId: string) => propsRef.current.onDecline(requestId)),
-      undo: act(() => propsRef.current.onUndo()),
       // A rating is often given on an older card: the view stays where the barista is reading.
       rateShot: (shotId: string, verdict: ShotVerdict) => propsRef.current.onRateShot(shotId, verdict),
       // So is a TDS: measured a minute or two after the shot, often under the coach's reply.
@@ -862,11 +837,10 @@ export function ChatSurface(props: ChatSurfaceProps) {
     };
   }, []);
 
-  const latestAppliedDiff = useMemo(() => latestAppliedDiffId(messages), [messages]);
   const tasteOpen = useMemo(() => tasteQuestionOpen(messages), [messages]);
   const partsContext = useMemo<PartsContextValue>(
-    () => ({ busy, canUndo, latestAppliedDiff, graphShotId, hasOpenGraph, hasStats, hasShotTds, tasteOpen, waitNote, hasStopReply, actions }),
-    [busy, canUndo, latestAppliedDiff, graphShotId, hasOpenGraph, hasStats, hasShotTds, tasteOpen, waitNote, hasStopReply, actions],
+    () => ({ busy, graphShotId, hasOpenGraph, hasStats, hasShotTds, tasteOpen, waitNote, hasStopReply, actions }),
+    [busy, graphShotId, hasOpenGraph, hasStats, hasShotTds, tasteOpen, waitNote, hasStopReply, actions],
   );
 
   const chatMessages = useMemo(() => toChatMessages(messages, busy, statsCard), [messages, busy, statsCard]);

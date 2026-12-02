@@ -141,19 +141,21 @@ export const AskUserInput = z.object({
 });
 export type AskUser = z.infer<typeof AskUserInput>;
 
-export const VARIABLES = ['profile', 'grind', 'dose', 'none'] as const;
+export const VARIABLES = ['profile', 'grind', 'dose', 'none', 'version'] as const;
 export type AdjustmentVariable = (typeof VARIABLES)[number];
 
 export const ProposeAdjustmentInput = z.object({
   /**
    * The ONE variable this iteration changes. `profile` = one template lever
    * (a new profile version); `grind` / `dose` = manual steps at the grinder
-   * or scale (no new profile version); `none` = keep everything (lock it in).
+   * or scale (no new profile version); `none` = keep everything (lock it in);
+   * `version` = bring an earlier version of this bag back, as a new version
+   * with its recipe (D-QAU-2).
    */
   variable: z.enum(VARIABLES),
   /** Template lever id. Required when variable is "profile", else null. */
   lever: z.string().nullable(),
-  /** New absolute lever value (profile) or new dose in grams (dose); else null. */
+  /** New absolute lever value (profile), new dose in grams (dose) or the version number to bring back (version); else null. */
   value: z.number().nullable(),
   /** Required when variable is "grind", else null. */
   grind: z
@@ -293,6 +295,7 @@ export const EVENT = {
    * turn or on its own.
    */
   shotTasted: '[event:shot_tasted]',
+  /** Undo, which CafAI no longer has (D-QAU-1): only in chats stored before, which the coach still reads. */
   undo: '[event:undo]',
   bagResumed: '[event:bag_resumed]',
 } as const;

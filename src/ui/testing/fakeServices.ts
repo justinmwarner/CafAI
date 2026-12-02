@@ -469,7 +469,6 @@ export const EMPTY_COACH_STATE: CoachState = {
   busy: false,
   hasApiKey: true,
   error: null,
-  canUndo: false,
 };
 
 export interface FakeCoach extends CoachController {
@@ -501,7 +500,6 @@ export function createFakeCoach(initial: Partial<CoachState> = {}): FakeCoach {
     answerOptions: record('answerOptions'),
     confirmChange: record('confirmChange'),
     declineChange: record('declineChange'),
-    undo: record('undo'),
     rateShot: record('rateShot'),
     setShotTds: record('setShotTds'),
     pickBean: record('pickBean'),

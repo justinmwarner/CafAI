@@ -13,14 +13,15 @@
  * grind move into the new setting (grinder.ts), which the card shows.
  *
  * One variable per iteration: a template lever (a new profile version), the
- * grind or the dose (manual steps, no new version), or `none` to lock in a
- * good shot.
+ * grind or the dose (manual steps, no new version), `none` to lock in a
+ * good shot, or `version` to bring an earlier version of the bag back, which
+ * the barista confirms like any change (D-QAU-2).
  *
  * One check reads words, not numbers: an expectedEffect that names a taste
  * goes back to the model too (proposalWordingError, D127).
  */
 import type { AdjustmentVariable, ProposeAdjustment, ProposeTemplates } from './contract.ts';
-import { describeLeverChange, describeManualChange, describeManualSteps, formatLeverValue } from './diff.ts';
+import { describeLeverChange, describeManualChange, describeManualSteps, diffProfiles, formatLeverValue } from './diff.ts';
 import { DOSE_RULES, knownDose } from './dose.ts';
 import { GRIND_MAX_STEPS, resolveGrindMove, sameSettingError } from './grinder.ts';
 import {
@@ -36,7 +37,7 @@ import {
   readPath,
   snapToGranularity,
 } from './levers.ts';
-import { TEMPLATES } from './templates/index.ts';
+import { getTemplate, TEMPLATES } from './templates/index.ts';
 import type { GrinderInfo, Lever, ProfileJson, ProfileStep, Template } from './types.ts';
 
 // Defined beside the code that needs them first (levers and grinder moves);
@@ -59,6 +60,22 @@ export interface ValidationContext {
    * move is passed through as before.
    */
   grinder?: GrinderInfo | null;
+  /**
+   * The bag's versions, for variable "version" (D-QAU-2): any of them but
+   * the one on the machine can be brought back. Absent: none can.
+   */
+  versions?: readonly RestorableVersion[];
+  /** The number of the version on the machine (the one `profile` is). */
+  activeVersion?: number | null;
+}
+
+/** A version of the bag as variable "version" reads it. */
+export interface RestorableVersion {
+  version: number;
+  /** "Kiambu AA v2" */
+  title: string;
+  templateId: string;
+  profile: ProfileJson;
 }
 
 /** Workflow context fields to write together with the change. */
@@ -99,6 +116,8 @@ export interface ChangePlan {
    * null: no new setting (the user notes it in Settings).
    */
   grindSettingFrom?: 'decaid' | 'model' | null;
+  /** Version plans only: the template of the version brought back, which the new version keeps. */
+  templateId?: string;
 }
 
 export type Validation = { ok: true; plan: ChangePlan } | { ok: false; errors: string[] };
@@ -414,6 +433,92 @@ function validateNone(input: ProposeAdjustment): Validation {
   };
 }
 
+/** "v1, v2 and v4". */
+function versionList(numbers: number[]): string {
+  const names = numbers.map((n) => `v${n}`);
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`;
+}
+
+/**
+ * The lines a version brought back shows: what moves from the profile on the
+ * machine, lever by lever when both run the same template, else every
+ * difference in the profile.
+ */
+function restoreLines(template: Template, current: Template, from: ProfileJson, to: ProfileJson): string[] {
+  if (template.id === current.id) {
+    try {
+      const lines = template.levers.flatMap((lever) => {
+        const a = readLeverValue(template, from, lever.id);
+        const b = readLeverValue(template, to, lever.id);
+        return Math.abs(a - b) > SLACK ? [describeLeverChange(template, lever.id, a, b)] : [];
+      });
+      if (lines.length > 0) return lines;
+    } catch (error) {
+      if (!(error instanceof LeverError)) throw error;
+    }
+  }
+  return diffProfiles(from, to);
+}
+
+/**
+ * Variable "version" (D-QAU-2): an earlier version of this bag, by number,
+ * comes back as a new version with its recipe, once the barista confirms.
+ * Its yield goes to Decaid's workflow as a yield lever's change would.
+ */
+function validateVersion(input: ProposeAdjustment, ctx: ValidationContext): Validation {
+  const errors: string[] = [];
+  if (input.value === null) errors.push('variable "version" needs "value", the number of the version to bring back.');
+  if (input.lever !== null) errors.push('"lever" must be null when variable is "version": the version brings its own recipe.');
+  if (input.grind !== null) errors.push('"grind" must be null when variable is "version": the grind is changed on its own.');
+  if (errors.length > 0) return fail(errors);
+  const versions = [...(ctx.versions ?? [])].sort((a, b) => a.version - b.version);
+  const wanted = input.value!;
+  const target = versions.find((v) => v.version === wanted);
+  const active = ctx.activeVersion ?? null;
+  if (!target) {
+    const known = versions.length > 0 ? ` This bag has ${versionList(versions.map((v) => v.version))}.` : '';
+    return fail([`version: this bag has no v${trimNumber(wanted)}.${known}`]);
+  }
+  if (active !== null && target.version === active) {
+    return fail([`version: v${active} is already on the machine. Propose another version, or a change to this one.`]);
+  }
+  const template = getTemplate(target.templateId);
+  if (!template) return fail([`version: ${target.title} runs a template CafAI no longer has (${target.templateId}).`]);
+  const lines = restoreLines(template, ctx.template, ctx.profile, target.profile);
+  if (lines.length === 0) {
+    const on = active !== null ? `v${active}, on the machine now` : 'the version on the machine';
+    return fail([`version: ${target.title} runs the same recipe as ${on}, so bringing it back changes nothing.`]);
+  }
+  const yieldLever = template.levers.find((lever) => lever.workflowContextKey === 'targetYield');
+  let contextPatch: ContextPatch = {};
+  if (yieldLever) {
+    try {
+      contextPatch = { targetYield: readLeverValue(template, target.profile, yieldLever.id) };
+    } catch (error) {
+      if (!(error instanceof LeverError)) throw error;
+    }
+  }
+  return {
+    ok: true,
+    plan: {
+      variable: 'version',
+      leverId: null,
+      label: 'Version',
+      unit: '',
+      from: active,
+      to: target.version,
+      newProfile: target.profile,
+      contextPatch,
+      diffLines: [`The recipe of ${target.title}`, ...lines],
+      manualSteps: [],
+      summary: input.summary.trim(),
+      createsVersion: true,
+      notes: [],
+      templateId: template.id,
+    },
+  };
+}
+
 /**
  * Check a propose_adjustment input (already schema-valid) against the active
  * template, the profile on the machine and the current dose. Returns the plan
@@ -429,8 +534,10 @@ export function validateProposal(input: ProposeAdjustment, ctx: ValidationContex
       return validateDose(input, ctx);
     case 'none':
       return validateNone(input);
+    case 'version':
+      return validateVersion(input, ctx);
     default:
-      return fail([`Unknown variable "${String(input.variable)}". Use "profile", "grind", "dose" or "none".`]);
+      return fail([`Unknown variable "${String(input.variable)}". Use "profile", "grind", "dose", "none" or "version".`]);
   }
 }
 

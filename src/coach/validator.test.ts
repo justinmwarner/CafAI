@@ -584,6 +584,73 @@ describe('validateProposal: none', () => {
   });
 });
 
+describe('validateProposal: version (D-QAU-2)', () => {
+  // Blooming v1 as built for 18 g, v2 1 °C hotter, v3 with a 2 g longer yield on top: v3 on the machine.
+  const v1 = buildStartingProfile(bloomingT, 18);
+  const v2 = applyLever(bloomingT, v1, 'temp', readLeverValue(bloomingT, v1, 'temp') + 1);
+  const v3 = applyLever(bloomingT, v2, 'yield', readLeverValue(bloomingT, v2, 'yield') + 2);
+  const versions = [
+    { version: 1, title: 'Kiambu AA v1', templateId: bloomingT.id, profile: v1 },
+    { version: 2, title: 'Kiambu AA v2', templateId: bloomingT.id, profile: v2 },
+    { version: 3, title: 'Kiambu AA v3', templateId: bloomingT.id, profile: v3 },
+  ];
+  const ctx = ctxFor(bloomingT, { profile: v3, versions, activeVersion: 3 });
+  const back = (value: number | null, over: Partial<ProposeAdjustment> = {}) =>
+    proposal({ variable: 'version', value, summary: `Go back to v${value}`, ...over });
+
+  it('brings an earlier version back as a new version with its recipe, every lever that moves on the card', () => {
+    const plan = okPlan(validateProposal(back(1), ctx));
+    const temp = readLeverValue(bloomingT, v1, 'temp');
+    const yieldG = readLeverValue(bloomingT, v1, 'yield');
+    expect(plan).toMatchObject({
+      variable: 'version',
+      leverId: null,
+      label: 'Version',
+      from: 3,
+      to: 1,
+      contextPatch: { targetYield: yieldG },
+      manualSteps: [],
+      summary: 'Go back to v1',
+      createsVersion: true,
+      templateId: bloomingT.id,
+    });
+    expect(plan.newProfile).toEqual(v1);
+    expect(plan.diffLines).toEqual([
+      'The recipe of Kiambu AA v1',
+      `Brew temperature: ${(temp + 1).toFixed(1)} °C -> ${temp.toFixed(1)} °C (every step -1.0 °C)`,
+      `Yield: ${yieldG + 2} g -> ${yieldG} g (the shot stops at ${yieldG} g)`,
+    ]);
+  });
+
+  it('lists only the levers that differ', () => {
+    const plan = okPlan(validateProposal(back(2), ctx));
+    expect(plan.diffLines).toHaveLength(2);
+    expect(plan.diffLines[1]).toMatch(/^Yield: /);
+  });
+
+  it('takes a move of more than one step and more than one lever: the version was valid when it was made', () => {
+    const far = applyLever(bloomingT, v3, 'temp', readLeverValue(bloomingT, v3, 'temp') + 2);
+    const plan = okPlan(validateProposal(back(1), { ...ctx, profile: far, versions: [...versions, { version: 4, title: 'Kiambu AA v4', templateId: bloomingT.id, profile: far }], activeVersion: 4 }));
+    expect(plan.diffLines).toHaveLength(3);
+  });
+
+  it('refuses the version on the machine, one the bag does not have, and one with the same recipe', () => {
+    expect(errorsOf(validateProposal(back(3), ctx))).toMatch(/v3 is already on the machine/);
+    expect(errorsOf(validateProposal(back(9), ctx))).toBe('version: this bag has no v9. This bag has v1, v2 and v3.');
+    const same = [...versions, { version: 4, title: 'Kiambu AA v4', templateId: bloomingT.id, profile: clone(v1) }];
+    expect(errorsOf(validateProposal(back(1), { ...ctx, profile: v1, versions: same, activeVersion: 4 }))).toMatch(
+      /Kiambu AA v1 runs the same recipe as v4, on the machine now/,
+    );
+    expect(errorsOf(validateProposal(back(1), ctxFor(bloomingT)))).toBe('version: this bag has no v1.');
+  });
+
+  it('needs the version number, and no lever or grind', () => {
+    expect(errorsOf(validateProposal(back(null), ctx))).toMatch(/"version" needs "value"/);
+    expect(errorsOf(validateProposal(back(1, { lever: 'temp' }), ctx))).toMatch(/"lever" must be null/);
+    expect(errorsOf(validateProposal(back(1, { grind: { direction: 'finer', amount: 1, setting: null } }), ctx))).toMatch(/"grind" must be null/);
+  });
+});
+
 describe('checkStructure', () => {
   const base = dflowT.profile;
   const mutate = (fn: (p: ProfileJson) => void, from: ProfileJson = base) => {

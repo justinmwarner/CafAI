@@ -8,6 +8,7 @@ import {
   createScenarioMemory,
   promptTemperatureUnit,
   respond,
+  wantedVersion,
   type ScenarioMemory,
   type ScenarioResponse,
 } from './scenario.ts';
@@ -126,6 +127,8 @@ const SERIES = user(toolResult('t_series', { metric: 'pressure', tS: [0, 1, 2], 
 const ADJUST_REPLY = assistant(toolUse('t_adj', TOOL.proposeAdjustment, { variable: 'profile' }));
 
 const UP_TO_SHOT = [INTAKE, INTAKE_REPLY, PICKED, LOADED_REPLY];
+
+const DECLINED_TEXT = 'OK, we keep v1 as it is. Tell me what you would like to try instead, or ask for this change again if you change your mind.';
 
 function adjustmentFor(
   selected: string[],
@@ -1034,15 +1037,57 @@ describe('scripted replies', () => {
     expect(decide({ applied: true, variable: 'grind', version: null, title: null }).text).toBe(
       'Make that change, then pull another shot.',
     );
-    expect(decide({ applied: false, reason: 'The user declined.' }).text).toBe(
-      'OK, we keep v1 as it is. Tell me what you would like to try instead.',
-    );
+    expect(decide({ applied: false, reason: 'The user declined.' }).text).toBe(DECLINED_TEXT);
     const done = decide({ applied: false, error: 'The machine did not take the profile.' });
-    expect(done.text).toBe('OK, we keep v1 as it is. Tell me what you would like to try instead.');
+    expect(done.text).toBe(DECLINED_TEXT);
     expect(done.stopReason).toBe('end_turn');
   });
 
-  it('rule 6: undo goes back a version', () => {
+  it('rule 3d: asked for an earlier version, it proposes that version on a change card (D-QAU-2)', () => {
+    for (const words of ['Can we go back to v1, please?', 'Restore version 1.', 'v1 again']) {
+      const reply = ok(call([...UP_TO_SHOT, user(text(words))]));
+      expect(reply.text, words).toBe('Here is v1 again. Confirm loads its recipe as a new version.');
+      expect(reply.tools, words).toMatchObject([
+        {
+          name: TOOL.proposeAdjustment,
+          input: {
+            variable: 'version',
+            lever: null,
+            value: 1,
+            grind: null,
+            summary: 'Go back to v1',
+            rationale: 'You asked for v1 again, so this brings its recipe back as a new version.',
+            expectedEffect: 'The machine runs the recipe of v1 again.',
+            tips: [],
+          },
+        },
+      ]);
+      expectValidInputs(reply.tools);
+    }
+    expect(wantedVersion('Take me back to the recipe of version 12')).toBe(12);
+    expect(wantedVersion('Version 2 tasted better')).toBeNull();
+    expect(wantedVersion('Go back to v0')).toBeNull();
+  });
+
+  it('rule 3d: a version CafAI refuses is said plainly, with nothing else proposed', () => {
+    const asked = assistant(toolUse('t_back', TOOL.proposeAdjustment, { variable: 'version', value: 7 }));
+    const refused = user({ type: 'tool_result', tool_use_id: 't_back', content: 'version: this bag has no v7.', is_error: true });
+    const reply = ok(call([...UP_TO_SHOT, user(text('Back to v7')), asked, refused]));
+    expect(reply.text).toBe('I cannot bring v7 back: it is not an earlier version of this bag. Nothing changed.');
+    expect(reply.tools).toEqual([]);
+  });
+
+  it('rule 3e: a declined change asked for after all is proposed again, as it was', () => {
+    const base = [...UP_TO_SHOT, shot(BLOOMING_LEVERS), SHOT_REPLY, answer(['Sour / sharp']), ANSWER_REPLY, SERIES, ADJUST_REPLY];
+    const declined = [...base, user(toolResult('t_adj', { applied: false, reason: 'The user declined.' })), assistant(text(DECLINED_TEXT))];
+    const reply = ok(call([...declined, user(text('Actually, go ahead with it after all.'))]));
+    expect(reply.text).toBe('Sure, here it is again.');
+    expect(reply.tools).toMatchObject([{ name: TOOL.proposeAdjustment, input: { variable: 'profile' } }]);
+    // Without a declined change, the same words get the nudge.
+    expect(ok(call([...UP_TO_SHOT, user(text('Go ahead with it after all.'))])).tools).toEqual([]);
+  });
+
+  it('rule 6: an undo in a chat stored before CafAI dropped Undo goes back a version', () => {
     const reply = ok(call([...UP_TO_SHOT, user(text('[event:undo]\n{"from":2,"to":1,"title":"Kiambu AA v1"}'))]));
     expect(reply.text).toBe('Back on v1. Pull a shot when you are ready.');
     expect(reply.stopReason).toBe('end_turn');

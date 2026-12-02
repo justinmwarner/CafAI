@@ -11,7 +11,7 @@ export const USAGE_EVENTS = [
   'shot_read',
   'taste_given',
   'change_confirmed',
-  'change_undone',
+  'version_restored',
   'recipe_kept',
   'fun_fact_shown',
   'coach_error',

@@ -160,7 +160,7 @@ test('the Shot tab has the big graph, and the top bar the machine row as named i
   await expectNoSidewaysOverflow(page, 'the Shot tab');
 });
 
-test('the bag header keeps the picker, the version, Undo and New bag on one row', async ({ page }) => {
+test('the bag header keeps the picker, the version and New bag on one row', async ({ page }) => {
   await openApp(page);
   await saveApiKey(page);
   await goTo(page, 'coach');
@@ -169,7 +169,7 @@ test('the bag header keeps the picker, the version, Undo and New bag on one row'
   await page.getByTestId(TID.templatePick('blooming-espresso')).click();
   await expect(page.getByTestId(TID.activeVersion)).toContainText('Kiambu AA v1');
 
-  // A shot from Espresso in the top bar, a taste and a confirmed change: v2, so Undo shows.
+  // A shot from Espresso in the top bar, a taste and a confirmed change: v2, a longer version line.
   // The shot takes the screen by itself, and the coach comes back with its card.
   await pullShot(page);
   await expect(page.getByTestId(TID.shotCard)).toBeVisible({ timeout: 60_000 });
@@ -182,11 +182,10 @@ test('the bag header keeps the picker, the version, Undo and New bag on one row'
   const parts = {
     picker: page.getByTestId(TID.bagPicker),
     version: page.getByTestId(TID.activeVersion),
-    undo: header.getByRole('button', { name: 'Undo' }),
     newBag: header.getByRole('button', { name: 'New bag' }),
   };
-  await expect(parts.undo).toBeVisible();
-  await expect(parts.undo).toHaveAttribute('data-testid', TID.undoButton);
+  // No Undo: the coach brings an earlier version back (D-QAU-1).
+  await expect(header.getByRole('button')).toHaveCount(1);
   await expect(parts.newBag).toHaveAttribute('data-testid', TID.newBag);
   const row = (await header.boundingBox())!;
   for (const [name, part] of Object.entries(parts)) {
@@ -196,14 +195,9 @@ test('the bag header keeps the picker, the version, Undo and New bag on one row'
     expect(Math.abs(box.y + box.height / 2 - (row.y + row.height / 2)), `${name} sits on the header's one row`).toBeLessThanOrEqual(4);
     expect(box.x + box.width, `${name} ends inside the header`).toBeLessThanOrEqual(row.x + row.width);
   }
-  for (const button of [parts.undo, parts.newBag]) {
-    const box = (await button.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(47.5);
-    expect(box.height).toBeGreaterThanOrEqual(47.5);
-  }
+  const newBag = (await parts.newBag.boundingBox())!;
+  expect(newBag.width).toBeGreaterThanOrEqual(47.5);
+  expect(newBag.height).toBeGreaterThanOrEqual(47.5);
   expect(row.height, 'the header is one row tall').toBeLessThanOrEqual(65);
   await expectNoSidewaysOverflow(page, 'the coach with a bag');
-
-  await parts.undo.click();
-  await expect(page.getByTestId(TID.activeVersion)).toContainText('Kiambu AA v1');
 });

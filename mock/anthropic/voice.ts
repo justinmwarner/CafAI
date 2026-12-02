@@ -151,8 +151,16 @@ export interface Voice {
   applied(result: AppliedFacts): string;
   /** Rule 1: declined, or not applied. */
   declined(current: { version: number }): string;
-  /** Rule 6. */
+  /** Rule 6: an Undo in a chat stored before CafAI dropped it (D-QAU-1). */
   undo(back: { to: number; title: string | null }): string;
+  /** Rule 3d: the line before the change card that brings an earlier version back (D-QAU-2). */
+  restoreLead(back: { version: number }): string;
+  /** Rule 3d: that card's summary, rationale and expectedEffect. */
+  restoreText(back: { version: number }): ProposalText;
+  /** Rule 1: CafAI could not bring that version back (none of that number, or it is on the machine). */
+  restoreRefused(back: { version: number | null }): string;
+  /** Rule 3e: the line before a declined change offered again. */
+  again(): string;
   /** Rule 8. */
   fallback(): string;
   /** Rule 0b: the line a reply to a turn carrying a TDS reading starts with (D170). */
@@ -254,8 +262,18 @@ export const TERSE_VOICE: Voice = {
     if (status === 'offline') return `Saved v${formatNumber(version)}. Decaid loads it when the machine connects; pull another shot after that.`;
     return `Done. v${formatNumber(version)} is on the machine. Pull another shot and tell me how it tastes.`;
   },
-  declined: ({ version }) => `OK, we keep v${version} as it is. Tell me what you would like to try instead.`,
+  declined: ({ version }) =>
+    `OK, we keep v${version} as it is. Tell me what you would like to try instead, or ask for this change again if you change your mind.`,
   undo: ({ to }) => `Back on v${to}. Pull a shot when you are ready.`,
+  restoreLead: ({ version }) => `Here is v${version} again. Confirm loads its recipe as a new version.`,
+  restoreText: ({ version }) => ({
+    summary: `Go back to v${version}`,
+    rationale: `You asked for v${version} again, so this brings its recipe back as a new version.`,
+    expectedEffect: `The machine runs the recipe of v${version} again.`,
+  }),
+  restoreRefused: ({ version }) =>
+    `I cannot bring ${version === null ? 'that version' : `v${version}`} back: it is not an earlier version of this bag. Nothing changed.`,
+  again: () => 'Sure, here it is again.',
   fallback: () => 'Got it. Pull a shot when you are ready, or tell me more about the coffee.',
   measured({ tdsPct, eyPct }) {
     if (tdsPct === null) return 'Noted: no TDS reading for that shot.';

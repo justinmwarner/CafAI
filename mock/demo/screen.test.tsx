@@ -25,13 +25,11 @@ function renderKiambu() {
       messages={conversationOf(demo, 'Kiambu AA').uiMessages}
       busy={false}
       placeholder="Tap an answer, or say how it tasted"
-      canUndo
       onSend={noop}
       onPickTemplate={noop}
       onAnswerOptions={noop}
       onConfirm={noop}
       onDecline={noop}
-      onUndo={noop}
       onRateShot={noop}
     />,
   );
@@ -44,13 +42,9 @@ describe('the demo in the chat', () => {
     expect(screen.getAllByTestId(TID.shotCard)).toHaveLength(4);
 
     const diffs = screen.getAllByTestId(TID.diffCard);
-    expect(diffs.map((card) => card.getAttribute('data-status'))).toEqual(['applied', 'applied', 'declined', 'undone', 'applied']);
-    // Undo only on the latest applied version, v4.
-    expect(screen.getAllByTestId(TID.diffUndo)).toHaveLength(1);
+    expect(diffs.map((card) => card.getAttribute('data-status'))).toEqual(['applied', 'applied', 'declined', 'applied', 'applied']);
+    expect(within(diffs[3]!).getByText('Saved as Kiambu AA v3')).toBeInTheDocument();
     expect(within(diffs[4]!).getByText('Saved as Kiambu AA v4')).toBeInTheDocument();
-    expect(within(diffs[4]!).getByTestId(TID.diffUndo)).toBeInTheDocument();
-
-    expect(screen.getByText('Back on Kiambu AA v2.')).toBeInTheDocument();
     expect(screen.getByText('Set the grinder to 14.5 before the next shot (Decaid lists 0.5 steps for your Niche Zero).')).toBeInTheDocument();
     expect(within(screen.getByTestId(TID.chat)).getAllByRole('article').length).toBeGreaterThan(30);
   });
