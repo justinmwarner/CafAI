@@ -5707,3 +5707,66 @@ From an exploratory QA run on 0.1.7.
   one that settles when the mocks have started, and nothing in the real
   build. Why: the smoke stays strict about failed requests, and the flag
   kept on the device still turns the tools on from the page's first line.
+
+### Going back is the coach's, not Undo's (2026-12-02)
+
+- **D-QAU-1. Undo is gone, from the bag header and the change card.** Undo
+  was one-way: the version it left could not be had again (History had no
+  action on it, the bag picker loads only the active version), and on a
+  phone it was a bare icon 10 px from New bag. The owner chose to drop it
+  rather than add a Redo: going back to an earlier version is the coach's
+  job, "as that's the goal of all this", through the change card the
+  barista already confirms everything else with (D-QAU-2). The change
+  card's Undo went too: it was the same one-tap revert. With them went the
+  engine's `undo()` and `canUndo`, the `[event:undo]` turn it sent, and
+  `latestAppliedDiffId`.
+  - Stored data still reads: versions and iterations marked `undone`, change
+    cards marked `undone` and cards set aside "when you tapped Undo" keep
+    their words and chips, and the prompt still explains `[event:undo]` for
+    a conversation that holds one. The mock coach still answers one.
+  - Usage sharing counts `version_restored` where it counted
+    `change_undone` (D213's list keeps its length).
+  - The demo's story lost its Undo step: v3 is applied and stays, and v4
+    (2.0 ml/s) comes from it, so the demo has no undone card any more.
+
+- **D-QAU-2. The coach brings an earlier version back as a new version, on
+  a change card.** `propose_adjustment` takes a fifth variable, `version`,
+  with `value` the number of a version of this bag (lever and grind null),
+  rather than a new tool: the card, Confirm and Not now, setting a card
+  aside, the iteration record and the tool result all work as they do for a
+  lever change, and the strict tools gain no nullable field (D278's union
+  limit). Confirm saves that version's profile as the next version (v5
+  with v2's recipe, its own title, the template it ran, its yield sent to
+  Decaid's workflow as a yield lever's change would be) and loads it; its
+  change is `{variable:"version", from:<the version left>, to:<the version
+  brought back>}`.
+  - Why a new version and not the old one made active again: History stays
+    a timeline that only grows, a shot is credited to the version it ran
+    on, and the version brought back can be left again, forward or further
+    back, the same way. Re-activating an old version would have put "Active"
+    back in the middle of the list and needed a status for the versions
+    after it.
+  - The card's lines: "The recipe of Kiambu AA v2", then every lever that
+    moves, as a lever change reads, or every difference in the profile when
+    the two versions run different templates. More than one lever may move:
+    the one exception to one variable per change, which the prompt states.
+  - The validator refuses the version on the machine, a number the bag does
+    not have (listing the ones it has) and a version with the same recipe
+    as the one on the machine.
+  - The prompt says the coach can do this, uses get_bag_history to find the
+    version ("the recipe from yesterday"), offers it when the barista wants
+    to go back or is unsure a change helped, and says that the grind and
+    the dose are not part of a version.
+  - The mock coach proposes it for "back to v1", "restore version 2" or "v1
+    again" (its rule 3d), and says so plainly when CafAI refuses one.
+
+- **D-QAU-3. A declined change is proposed again when the barista asks for
+  it.** Not now stays final for that card, which keeps no button: asking
+  the coach is the way back, as the owner intended. The prompt says a
+  declined change is not closed and to propose it again on request
+  (nothing loads before Confirm, so that is always safe), and that a change
+  that made a shot worse is not repeated unless the user asks for it. The
+  declined card now ends "Changed your mind? Ask the coach for it." The
+  mock coach proposes the declined change again, as it was, for "after
+  all", "go ahead", "changed my mind" or "apply it" (its rule 3e), and its
+  reply to Not now mentions asking again.

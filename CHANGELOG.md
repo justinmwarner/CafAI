@@ -51,6 +51,16 @@ workflow checks against it. Settings > About shows the version you run.
 - **The bag picker shows a ring** when a keyboard reaches it, as every other
   control does.
 
+### Going back to an earlier version
+
+- **Ask the coach to go back.** "Back to v2" or "the recipe from yesterday"
+  gets a change card with that version's recipe; Confirm saves it as a new
+  version and loads it, so History keeps every step and you can move on
+  from it, or go back again, the same way. Undo is gone from the bag header
+  and the change card: it could not bring a version back once you left it.
+- **A change you said Not now to can be asked for again.** The card says
+  so, and the coach offers the same change again.
+
 ### Development
 
 - **The Chromium 91 check passes again.** The mock build asked for the

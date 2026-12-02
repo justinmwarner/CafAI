@@ -42,8 +42,7 @@ The coach screen, on the bag **Kiambu AA** (Kenya, washed, light roast) with
    Kiambu AA v2 again.
 6. Shot three, **Better** again, answered with Other: "Sweeter, but a little
    thin". The coach proposes a slower pour (v3); it is declined (Not now),
-   asked for again, loaded, and undone ("Back on Kiambu AA v2."). A middle
-   way, v4 at 2.0 ml/s, is loaded and keeps its Undo.
+   asked for again and loaded. A middle way, v4 at 2.0 ml/s, is loaded.
 7. Shot four, a few minutes ago, not rated ("Compared with your previous
    shot?" waits for a word), measured with a refractometer since (TDS
    9.10 %, so an EY of 20.4 % from its 18.0 g dose and 40.4 g yield,
@@ -125,7 +124,9 @@ go later, it is one step coarser.
 
 Confirm saves the new version, shows "Loading Kiambu AA v5 on the machine…"
 for about 1.5 s while the mock machine takes it, then "Loaded Kiambu AA v5 on
-the machine.". Not now keeps v4; Undo goes back to v2. Typing in the chat
+the machine.". Not now keeps v4; asking for it after all ("go ahead with it
+after all") offers it again, and "back to v2" offers v2's recipe as a new
+version on a change card. Typing in the chat
 instead of tapping sets the question aside, and what you type is the shot's
 taste (CafAI saves it as one, D79), read exactly as the same words under
 Other: "It tasted a bit sour, sharp at the end" gets the same look at the

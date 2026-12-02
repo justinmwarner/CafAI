@@ -121,7 +121,7 @@ All JSON payloads are compact `JSON.stringify` output.
 4. **Feedback**: tool_result for `ask_user` with JSON
    `{"selected":["<option>",...],"other":string|null}`.
 5. **Adjustment decision**: tool_result for `propose_adjustment` with JSON
-   `{"applied":true,"variable":"profile"|"grind"|"dose"|"none","version":number|null,"title":string|null,"onMachine":boolean|null,"loadError":string|null}`
+   `{"applied":true,"variable":"profile"|"grind"|"dose"|"none"|"version","version":number|null,"title":string|null,"onMachine":boolean|null,"loadError":string|null}`
    (`onMachine` and `loadError` as in rule 2, for the new version;
    `onMachine` is also null when no profile changed: grind, dose, none)
    or `{"applied":false,"reason":"The user declined."}`
@@ -133,8 +133,12 @@ All JSON payloads are compact `JSON.stringify` output.
    in rule 1 and linked from then on, or
    `{"added":false,"reason":"The user chose not to add it."}` for Not now.
    A failed Add sends nothing: the card says why and waits for another tap.
-6. **Undo**: text `"[event:undo]\n" + JSON` with JSON
-   `{"from":number,"to":number,"title":"<Bag> v<to>"}`.
+6. **Undo** (only in chats stored before CafAI dropped Undo, D-QAU-1): text
+   `"[event:undo]\n" + JSON` with JSON
+   `{"from":number,"to":number,"title":"<Bag> v<to>"}`. Going back is now a
+   `propose_adjustment` with `variable:"version"` and `value` the version's
+   number (D-QAU-2): confirmed, it saves that version's recipe as a new
+   version, and its result is rule 5's with `"variable":"version"`.
 7. **Free text while UI calls are pending**: a tool_result for each pending
    call with JSON `{"answered":false,"note":"The user typed a message instead."}`,
    then the user's text block.
@@ -326,7 +330,10 @@ mock/anthropic/handlers.ts).
 1. tool_result for `propose_adjustment` with `is_error` (CafAI rejected it)
    -> text "That one is outside what this profile allows. Here is another
    change." + a new `propose_adjustment`: the grind move below, or
-   `{variable:"none"}` when the rejected one was already a grind move.
+   `{variable:"none"}` when the rejected one was already a grind move. A
+   rejected `variable:"version"` (rule 3d) -> text "I cannot bring v{n}
+   back: it is not an earlier version of this bag. Nothing changed." End
+   turn.
    tool_result for `propose_adjustment`:
    `applied:true` -> text "Done. v{version} is on the machine. Pull another
    shot and tell me how it tastes." (with a `loadError`: "Saved v{version},
@@ -335,7 +342,8 @@ mock/anthropic/handlers.ts).
    when the machine connects; pull another shot after that."; for
    grind/dose: "Make that change, then pull another shot."). Otherwise ->
    text "OK, we keep v{n} as it is. Tell me what you would like to try
-   instead." End turn.
+   instead, or ask for this change again if you change your mind." End
+   turn.
 2. tool_result for a query tool (`get_shot_series`, `get_shot_summary`,
    `get_phase_stats`, `compare_shots`, `get_bag_history`) -> `propose_adjustment`
    chosen from the most recent taste answer (an `ask_user` answer, a typed
@@ -385,6 +393,17 @@ mock/anthropic/handlers.ts).
    stays open: answer it when you are ready." End turn. Text typed when no
    taste question is open (another question set aside, such as the puck, a
    change set aside, or nothing set aside) gets the rule 8 reply as before.
+3d. Typed text, a template picked, that asks for an earlier version ("back
+   to v1", "restore version 2", "v1 again"; D-QAU-2) -> text "Here is v{n}
+   again. Confirm loads its recipe as a new version." + tool_use
+   `propose_adjustment` `{variable:"version", lever:null, value:n,
+   grind:null, summary:"Go back to v{n}", ...}`. Checked before rule 3c.
+3e. Typed text, a template picked, that asks for a declined change after
+   all ("after all", "go ahead", "changed my mind", "apply it"; D-QAU-3),
+   with a `propose_adjustment` answered `applied:false` with a `reason`
+   (Not now) earlier in the transcript -> text "Sure, here it is again." +
+   that `propose_adjustment`'s input again, under a new id. Checked before
+   rule 3c.
 4. text starting `[event:shot_completed]` -> text "Got it: {durationS} s,
    {yieldG} g out." + tool_use `ask_user` `{question:"How did it taste?",
    options:["Sour / sharp","Bitter / harsh","Balanced, sweet","Weak / watery"],
@@ -405,8 +424,8 @@ mock/anthropic/handlers.ts).
    confirmed it. Tap Retry above, then pull a shot."; else `onMachine:false`:
    "Saved {title}. Decaid loads it when the machine connects; pull a shot
    after that.") A result marked `answered:false` is no pick. End turn.
-6. text starting `[event:undo]` -> text "Back on v{to}. Pull a shot when you
-   are ready." End turn.
+6. text starting `[event:undo]` (a chat stored before CafAI dropped Undo)
+   -> text "Back on v{to}. Pull a shot when you are ready." End turn.
 7. Plain user text, no `save_bag_details` call anywhere earlier in the
    transcript and no `bag` in the intake context -> text "Lovely. Here is
    where I would start." + tool_use `save_bag_details` (name = user text up
