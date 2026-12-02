@@ -11,7 +11,7 @@
  * - from Send, back to the message box;
  * - from Type the details, on to the Name of the card it opens.
  *
- * Only while the barista works from a keyboard (keyboardModality.ts): a tap
+ * Only while the barista works from a keyboard (`a11y/keyboardModality.ts`): a tap
  * must not raise a phone's keyboard or draw a ring. Never while something
  * else has the focus, so not from someone typing. And a key still held as
  * the focus moves does nothing more where it landed: Enter on a message
@@ -19,7 +19,7 @@
  */
 import { useEffect, type RefObject } from 'react';
 import { TID } from '../testIds.ts';
-import { fromKeyboard } from './keyboardModality.ts';
+import { isKeyboardSession } from '../a11y/keyboardModality.ts';
 
 /** x-chat's rows (with their message's id) and its messages, the focusable articles. */
 const ROW = '[data-message-id]';
@@ -75,7 +75,7 @@ export function keepKeyboardPlace(root: HTMLElement): () => void {
   }
 
   function settle() {
-    if (!held || !fromKeyboard()) return;
+    if (!held || !isKeyboardSession()) return;
     const active = doc.activeElement;
     if (awaitingName && active === placed) {
       const name = nameField();

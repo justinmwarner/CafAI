@@ -33,7 +33,7 @@ import { ChatSurface } from './ChatSurface.tsx';
 import type { ClockFormat } from '../clock.ts';
 import { composerDraftsFor } from './composerDrafts.ts';
 import { formatDateTime } from './format.ts';
-import { fromKeyboard } from './keyboardModality.ts';
+import { isKeyboardSession } from '../a11y/keyboardModality.ts';
 import { useKeyboardPlace } from './keyboardPlace.ts';
 import type { OptionsPart } from './parts/types.ts';
 import { statsCardFor, statsCardShown } from './statsCard.ts';
@@ -155,7 +155,7 @@ function BagPicker({ bags, activeBag, disabled }: { bags: Bag[]; activeBag: Bag 
   const labels = bagLabels(bags, useClockFormat());
   // Not :focus-visible, which a select matches after a tap too (D-QAC-1).
   const [ring, setRing] = useState(false);
-  const updateRing = () => setRing(fromKeyboard());
+  const updateRing = () => setRing(isKeyboardSession());
   return (
     <Box sx={{ position: 'relative', minWidth: 96, maxWidth: 320, flex: '0 1 auto' }}>
       <Box

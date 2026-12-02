@@ -5619,8 +5619,9 @@ QA-0015).
   sits on the select itself, the buttons' 2 px in the accent, inside the box
   so the header cannot cut it. Not by `:focus-visible`: Chromium and WebKit
   match it on a select after a tap too, and a touch never sees a ring. So
-  `src/ui/chat/keyboardModality.ts` says whether the last thing the barista
-  did was a key or a tap (typing into a field counts as neither). Not in the
+  `src/ui/a11y/keyboardModality.ts`, shared with D-QAM-3, says whether the
+  last thing the barista did was a key or a tap (typing into a field counts
+  as neither). Not in the
   theme: the bag form's selects are outlined and show focus with their
   border.
 
@@ -5684,7 +5685,7 @@ QA-0015).
     as typing, which hides a phone's tabs and keeps a shot started on the
     machine from taking the screen (useShotFocus.ts).
   - Only while the barista works from a keyboard (D-QAC-1's
-    keyboardModality.ts): after a tap nothing moves, so no phone keyboard
+    `a11y/keyboardModality.ts`): after a tap nothing moves, so no phone keyboard
     and no ring. Never while anything else has the focus, so never from
     someone typing.
   - A key still held as the focus moves does nothing more where it landed.
