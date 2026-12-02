@@ -36,6 +36,7 @@ workflow checks against it. Settings > About shows the version you run.
 - **Stop is one Tab away when a shot takes the screen.** From a keyboard, a
   shot or a drink started at the machine puts you on the machine's buttons,
   so Tab is Stop; before, it was the third Tab stop, after Next step.
+
 ### Which recipe is on the machine
 
 - **The Shot screen names the recipe on the machine.** Its heading reads
@@ -48,6 +49,25 @@ workflow checks against it. Settings > About shows the version you run.
 - **The Shot screen shows the brew temperature.** A Temperature readout, the
   water as it enters the coffee, with the profile's target, in °C or °F as
   you chose.
+
+### The top bar
+
+- **Sleep is in the top bar, on every screen.** It ends the machine's row,
+  set a little apart from Hot water, and turns into Wake in the same place
+  while the machine sleeps. It was only on the Machine card in the chat,
+  whose foot a phone on its side showed only after a scroll. Like the card's,
+  it waits while anything runs, and for a second after a run or after it
+  turns, so a double tap does not undo itself.
+- **The machine's buttons show their words wherever they fit.** A phone on
+  its side has Espresso, Steam, Flush, Hot water and Sleep in words, as a
+  tablet does. Where only icons fit (an upright phone, a tablet narrower
+  than 960 px) each icon shows its name on a hover or a keyboard's focus.
+  To make the room on Decent's 962 px tablet, Coach, Shot, History and
+  Settings show their icons alone under 1140 px, named the same way.
+- **The top bar says what the machine is doing.** "Ready", "Heating" with
+  "Ready in about 3 min" under it, "Sleeping", "Pulling a shot", in words
+  you can read from a step back, on every screen; on an upright phone, on a
+  line of its own under the buttons.
 
 ### The coach's chat
 

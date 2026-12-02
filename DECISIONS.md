@@ -5833,3 +5833,105 @@ From an exploratory QA run on 0.1.7.
   and History are as they were: a shot's summary keeps the group
   temperature, for the coach, and this readout comes from the app's
   recording of the shot, so Last shot has it until the page reloads.
+
+### Sleep, words and the machine's state in the top bar (2026-12-02)
+
+- **D-QAT-1. Sleep moves to the top bar; the Machine card keeps Tare.**
+  Sleep was on the stats card alone, a message in the chat, and on a phone
+  on its side the card's foot (Profile, Tare, Sleep) sat under the visible
+  chat: the one way to put the machine to sleep took a scroll, or 14 key
+  presses, while Wake had a standing place in the top bar. Now the machine
+  row ends with one Sleep/Wake button, Sleep (a moon) while the machine is
+  awake and Wake (a sun), the same node, while it sleeps:
+  - Its own place at the row's end, 8 px further from Hot water than the
+    starts are from each other (6 px with icons alone), so a finger
+    reaching for Hot water never finds it. Asleep the row is still Wake
+    alone, and Wake is now in Sleep's place, beside "Sleeping"
+    (D-QAT-3), so the finger that put it to sleep finds Wake there. A
+    group-head machine's row is Sleep alone between runs, Stop beside it
+    during one.
+  - The card's guards, from the same model (`commands.ts`'s
+    `sleepWake`): held while anything runs, during a firmware upgrade,
+    calibration or self test, without a machine, while Decaid can't be
+    reached and while another command is in flight; held softly
+    (`aria-disabled`) with its spinner while its own is (D292).
+  - New guards the card did not need, now that it sits beside the starts
+    and Stop: held for `STARTS_HOLD_MS` (1 s) after a run ends, as the
+    starts are, and for 1 s after Sleep turns into Wake or back, so the
+    second tap of a double tap does not undo the first. Not when the
+    machine is found asleep as the app starts: its first state is no turn.
+  - From a keyboard (D292, D293): the focus stays on Sleep while it is
+    sent; when it turns into a held Wake the row has the focus, as when Stop
+    or Wake turn into held starts, so a held Enter wakes nothing, and Tab
+    reaches Wake once the second is over. The row takes it as the button
+    turns, not when the button is disabled: whether it is still held for its
+    own request then, or for the second after the turn, depends on how fast
+    Decaid answers, and the focus must not (a Wake whose answer came after
+    the second would have kept it, and the e2e that checks this was flaky). Stop stays the next Tab stop
+    when a run's view comes up: Sleep is held during a run.
+  - Turned down: Sleep beside Wake as two buttons (Wake was already
+    one), a renamed "Stats" chip or a card that scrolls to its foot (Sleep
+    would still be a message away), and Sleep at the card's head (it would
+    still go when the chat moves on). Decaid's own Sleep when idle
+    (Settings > Machine) is unchanged.
+
+- **D-QAT-2. The top bar shows words wherever they fit, and each icon its
+  name on hover and focus.** A phone on its side had the icon-only row with
+  about 600 px of the bar empty; a tablet had words. What shows in words is
+  now a pure function of the bar's width (`topBarFit` in `layout.ts`),
+  giving way least needed first, so "Pulling a shot" (D-QAT-3) stays whole
+  beside the row inside Decaid mid-shot at every width from 360 px:
+  - The machine row's words from 960 px on a tablet and from 600 px on a
+    phone on its side (844x390 included); an upright phone's row needs
+    440 px, which no common phone is, so it keeps its 44 px icons.
+  - The places (Coach, Shot, History, Settings) keep their labels from
+    1140 px, before at 960 px: Decent's 962 px tablet gives them up for the
+    state's room and keeps the row's words, the bar fitting with about 10 px
+    to spare inside Decaid mid-shot. The places are navigation, read up
+    close; the state and the starts are read from a step back. The bar's
+    roomier gaps and the places' wider sides move from 1200 px to 1280 px,
+    so the labels fit from 1140 px.
+  - Under 960 px (an iPad upright) the row, the wordmark's word and Exit's
+    words give way too, Exit becoming the phone's named icon. On a phone the
+    wordmark's word, and under 360 px its cup, give way before the state.
+  - An icon alone keeps its `aria-label` and shows its name in MUI's
+    tooltip on hover and keyboard focus: the row's buttons, the places, Exit
+    and Decaid settings. Never on a touch (a long press is still a press),
+    and the tooltip takes no taps, so it covers nothing. A control with its
+    words has none, and its words are its name. The tooltip is there in
+    every layout with an empty title, so a change of layout remounts no
+    button and a command in flight keeps its spinner.
+  - Turned down: a breakpoint for the phone alone (`icons={phone && width
+    < 700}`), which would not have made the room on the 962 px tablet, and
+    measuring the bar's contents, which Chromium 91 can only do in script
+    and which would flicker; the widths are measured once, by a sweep, and
+    checked by the e2e.
+  - Left open: a 320 px phone is about 30 px short of room for the row and
+    the ways out, as it already was before Sleep joined the row.
+
+- **D-QAT-3. The machine's state is in words in the top bar, on every
+  screen.** "Sleeping", "Heating" and "Ready in about 3 min" lived only in
+  the stats card, which scrolls and is not on the other screens, so a
+  barista a step back could not tell a sleeping or warming machine from a
+  ready one. `BarState.tsx` shows the card's words (`describeMachineState`,
+  `isHeatingUp`, time-to-ready's estimate, `readyInText` now shared from
+  `format.ts`), in 17 px at 650, between the spacer and the row:
+  - A shot is "Pulling a shot" from start to end
+    (`describeMachineStateBrief`): its phase and step change every few
+    seconds, and the Shot view names them.
+  - While the machine heats with an estimate, "Ready in about 3 min" under
+    it in `label`, ink-muted. It takes the room the bar has left and never
+    pushes a control (an ellipsis and a title as the last resort, which the
+    sweep at every width from 360 px never reached).
+  - An upright phone has no room beside its row, so the bar has a second
+    line for it, 28 px, the state in 15 px with the countdown after it (the
+    bar is 80 px there). The bar's height never changes with the state, so
+    nothing under it moves (D291). Turned down: the state in the wordmark's
+    place (about 46 px at 390 px, too little for "Sleeping"), a band under
+    the bar outside it, and a two-row bar with the row's words (52 px more
+    of the chat for the starts' labels).
+  - It is the one polite live region for the state, heard as "Machine:
+    Heating"; the card's state line, which comes and goes with the chat, no
+    longer is one, so a change is said once.
+  - No colour of its own: the words are the state, and the accent stays for
+    actions.
