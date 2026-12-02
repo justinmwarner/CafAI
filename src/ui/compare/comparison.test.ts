@@ -31,8 +31,8 @@ const text = (id: string, said: string): CoachUiMessage => ({ id, role: 'assista
 describe('the shot drawn under another (D178)', () => {
   it("is the one the card's question names: the previous shot, or another coffee's last shot", () => {
     expect(comparisonTarget({ kind: 'previous', shotId: 's-1' })).toEqual({ shotId: 's-1', name: 'Previous shot' });
-    expect(comparisonTarget({ kind: 'otherCoffee', shotId: 's-r', coffee: 'Red Brick' })).toEqual({ shotId: 's-r', name: 'Last shot of Red Brick' });
-    expect(comparisonTarget({ kind: 'otherCoffee', shotId: 's-r', coffee: null })).toEqual({ shotId: 's-r', name: 'Last shot' });
+    expect(comparisonTarget({ kind: 'otherCoffee', shotId: 's-r', coffee: 'Red Brick' })).toEqual({ shotId: 's-r', name: 'Last shot of Red Brick', coffee: 'Red Brick' });
+    expect(comparisonTarget({ kind: 'otherCoffee', shotId: 's-r', coffee: null })).toEqual({ shotId: 's-r', name: 'Last shot', coffee: null });
   });
 
   it('is none for the coffee usually enjoyed, or a card that names nothing (stars before D126)', () => {
@@ -135,12 +135,15 @@ describe('the words for the shot under', () => {
   });
 
   it("gives the Shot view's key the version the shot ran on, its time and yield, without a yield it does not have", () => {
-    expect(keyFacts(sampleSummary())).toBe('v1 · 27.8 s · 36.4 g');
-    expect(keyFacts(sampleSummary({ yieldG: null }))).toBe('v1 · 27.8 s');
+    expect(keyFacts(sampleSummary(), 'Kiambu AA')).toBe('v1 · 27.8 s · 36.4 g');
+    expect(keyFacts(sampleSummary({ yieldG: null }), 'Kiambu AA')).toBe('v1 · 27.8 s');
   });
 
   it('names the profile a shot ran on: the version of a CafAI title, the whole title of another, nothing when none', () => {
-    expect(ranOn(sampleSummary({ profileTitle: 'Kiambu AA v12' }))).toBe('v12');
+    expect(ranOn(sampleSummary({ profileTitle: 'Kiambu AA v12' }), 'Kiambu AA')).toBe('v12');
+    // Another bag's version, or another app's profile that ends in a number, keeps its whole title.
+    expect(ranOn(sampleSummary({ profileTitle: 'Kiambu AA v12' }))).toBe('Kiambu AA v12');
+    expect(ranOn(sampleSummary({ profileTitle: 'Adaptive v2' }), 'Kiambu AA')).toBe('Adaptive v2');
     expect(ranOn(sampleSummary({ profileTitle: 'Blooming Espresso' }))).toBe('Blooming Espresso');
     expect(ranOn(sampleSummary({ profileTitle: null }))).toBeNull();
     expect(ranOn(sampleSummary({ profileTitle: '  ' }))).toBeNull();

@@ -56,7 +56,7 @@ describe("the Shot view's shot under (D178, D179)", () => {
     trace.set({ phase: 'done', finishedShotId: 's-new' });
     expect(store.getTarget()).toBeNull();
     coach.setState({ messages: [card('s-new', { kind: 'otherCoffee', shotId: 's-r', coffee: 'Red Brick' })] });
-    expect(store.getTarget()).toEqual({ shotId: 's-r', name: 'Last shot of Red Brick' });
+    expect(store.getTarget()).toEqual({ shotId: 's-r', name: 'Last shot of Red Brick', coffee: 'Red Brick' });
   });
 
   it('once done and before its card lands, keeps the guide it pulled with; then takes the card, unchanged when it says the same', () => {

@@ -54,7 +54,7 @@ import { useCoach, useServices, useTelemetry, useTemperatureUnit } from '../../a
 import type { CoachUiMessage } from '../../app/types.ts';
 import { spokenTemperatureUnit, temperatureIn, temperatureSymbol, type TemperatureUnit } from '../../coach/temperature.ts';
 import type { ShotSummary } from '../../coach/types.ts';
-import { hasCurve, keyFacts, pourCurve, underThem, type PourCurve } from '../compare/comparison.ts';
+import { hasCurve, keyFacts, pourCurve, PREVIOUS_SHOT, underThem, type PourCurve } from '../compare/comparison.ts';
 import { drawGuide } from '../compare/guide.ts';
 import { GuideSwatch } from '../compare/GuideKey.tsx';
 import { useComparisonSummary, useShotViewComparison } from '../compare/useComparison.ts';
@@ -375,6 +375,8 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
   const shared = useSharedLoadedProfile();
   const stepNames = shared?.stepNames ?? null;
   const recipe = shared?.title?.trim() || null;
+  // The open bag, whose own versions the key shortens to "v3" (D303): the previous shot is one of its.
+  const openBag = useCoach((s) => s.activeBag?.name ?? null);
   const targetYieldG = shared?.targetYieldG ?? null;
   // uPlot paints a canvas, out of sx's reach, so it takes the theme's graph
   // colours and font as values. Both stay the same objects for as long as the
@@ -687,7 +689,7 @@ export function LiveShotGraph({ minPlotHeight = 160, compact = false, narrow = f
         >
           <GuideSwatch width={16} height={7} />
           <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {`${under.target.name} · ${keyFacts(under.previous)}`}
+            {`${under.target.name} · ${keyFacts(under.previous, under.target.name === PREVIOUS_SHOT ? openBag : under.target.coffee)}`}
           </Box>
         </Typography>
       ) : null}

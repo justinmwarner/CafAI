@@ -77,6 +77,7 @@ export function BarState({ placement }: BarStateProps) {
       <Box
         component="span"
         aria-live="polite"
+        aria-atomic="true"
         sx={{ ...ONE_LINE, maxWidth: '100%', flex: 'none', fontSize: inline ? '1.0625rem' : '0.9375rem', fontWeight: 650, lineHeight: inline ? 1.25 : 1.4 }}
       >
         <Box component="span" sx={visuallyHidden}>

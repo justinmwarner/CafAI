@@ -19,6 +19,7 @@ import type { ShotSummary } from '../../coach/types.ts';
 import { TID } from '../testIds.ts';
 import { createFakeServices, IDLE_TELEMETRY, SAMPLE_WORKFLOW } from '../testing/fakeServices.ts';
 import { renderWithServices } from '../testing/renderWithServices.tsx';
+import { makeBag } from '../../storage/testing/fixtures.ts';
 import { fakePlots, resetFakePlots } from '../testing/uplotMock.ts';
 import { buildPalette, namedTint } from '../palette.ts';
 import { createCafaiTheme, theme } from '../theme.ts';
@@ -1060,7 +1061,7 @@ describe('LiveShotGraph: the shot under this one (D178-D182)', () => {
   });
 
   it("while a shot pulls, draws the bag's previous shot under it, after the grid and before every series, and names it over the plot", () => {
-    const services = createFakeServices({ coach: { messages: [shotCard('shot-0', previous())] } });
+    const services = createFakeServices({ coach: { messages: [shotCard('shot-0', previous())], activeBag: makeBag({ name: 'Synthetic' }) } });
     renderWithServices(<LiveShotGraph />, services);
     act(() => services.telemetry.emitShot({ type: 'started', shotId: 'shot-1' }));
     act(() => {
