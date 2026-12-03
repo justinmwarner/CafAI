@@ -23,7 +23,7 @@ async function renderRow(services: FakeServices = createFakeServices(), icons = 
 }
 
 const row = () => screen.getByTestId(TID.machineRow);
-/** Held for the moment after a run or a turn: softly, so still a Tab stop (D-QLF-1), and a press does nothing. */
+/** Held for the moment after a run or a turn: softly, so still a Tab stop (D313), and a press does nothing. */
 function expectHeld(button: HTMLElement, message?: string) {
   expect(button, message).toBeEnabled();
   expect(button, message).toHaveAttribute('aria-disabled', 'true');
@@ -663,7 +663,7 @@ describe('MachineRow from a keyboard', () => {
     expect(row()).toHaveFocus();
   });
 
-  it('a start reached while held keeps the focus, through the hold and after it, and a key on it starts nothing until then (D-QLF-1)', async () => {
+  it('a start reached while held keeps the focus, through the hold and after it, and a key on it starts nothing until then (D313)', async () => {
     vi.useFakeTimers();
     const { services } = await renderRow(createFakeServices({ telemetry: withState('flush') }));
     focus(TID.stopButton);

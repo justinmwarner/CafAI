@@ -421,7 +421,7 @@ describe('MachineAlerts: gateway mode Full (5.1)', () => {
     };
     await renderAlerts(services);
     await userEvent.click(screen.getByTestId(TID.gatewayFix));
-    // Softly, so a keyboard on it stays (D-QLF-2); a second press does nothing.
+    // Softly, so a keyboard on it stays (D314); a second press does nothing.
     expect(screen.getByTestId(TID.gatewayFix)).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByTestId(TID.gatewayFix));
     expect(callsTo(services, 'updateSettings')).toHaveLength(1);
@@ -484,7 +484,7 @@ describe('MachineAlerts: Connect (6.2)', () => {
     await tap(screen.getByTestId(TID.connectMachine));
     expect(callsTo(services, 'connectKind')).toEqual([['machine']]);
     expect(alert()).toHaveTextContent('Looking for your DE1…');
-    // Both held softly, so a keyboard on either stays (D-QLF-2).
+    // Both held softly, so a keyboard on either stays (D314).
     expect(screen.getByTestId(TID.connectMachine)).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId(TID.connectScale)).toHaveAttribute('aria-disabled', 'true');
     await tap(screen.getByTestId(TID.connectMachine));

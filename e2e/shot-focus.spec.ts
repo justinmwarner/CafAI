@@ -223,7 +223,7 @@ test.describe('the live view holds still', () => {
     await expect(machineRow(page).getByTestId(TID.stopButton)).toBeEnabled();
   });
 
-  test('a machine that drops mid-shot: its alert shows over the view, which does not move (D-QLS-1)', async ({ page }) => {
+  test('a machine that drops mid-shot: its alert shows over the view, which does not move (D310)', async ({ page }) => {
     const y = await startShot(page);
     await page.evaluate(() => (window as CafaiMockWindow).__CAFAI_MOCK__!.state.setMachineConnected(false));
     const alert = page.getByTestId(TID.machineAlerts);
@@ -246,7 +246,7 @@ test.describe('the live view holds still', () => {
     expect(await top(heading(page))).toBe(y);
   });
 
-  test('turned mid-run, the room held for the strip fits its new lines, and the view sits right under it (D-QLS-2)', async ({ page }) => {
+  test('turned mid-run, the room held for the strip fits its new lines, and the view sits right under it (D311)', async ({ page }) => {
     await openApp(page, '#/shot', 1);
     const alert = page.getByTestId(TID.machineAlerts);
     await setScale(page, false);
@@ -417,7 +417,7 @@ test.describe('the machine from a keyboard', () => {
 });
 
 /**
- * Escape is Stop while the machine runs (D-QLS-3), wherever the focus is,
+ * Escape is Stop while the machine runs (D312), wherever the focus is,
  * unless something else has a use for it: a text field (the composer), a
  * dialog, a menu, a tooltip.
  */

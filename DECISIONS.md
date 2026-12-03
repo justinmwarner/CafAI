@@ -5938,7 +5938,7 @@ From an exploratory QA run on 0.1.7.
 
 ### QA leftovers: the machine lost mid-shot, a rotation, and Escape (2026-12-03)
 
-- **D-QLS-1. A machine lost mid-run keeps the live view still.** D291 left
+- **D310. A machine lost mid-run keeps the live view still.** D291 left
   a disconnected machine's alert in the flow, as the run was no longer known
   to be on: so the timer, the readouts and the graph went down 49 px at the
   very moment the barista needs to see what happened. Now a hold that was on
@@ -5956,7 +5956,7 @@ From an exploratory QA run on 0.1.7.
   - A machine already away before the run, or away with no live view, is in
     the flow as before.
 
-- **D-QLS-2. The held room follows a new width.** The strip's place kept
+- **D311. The held room follows a new width.** The strip's place kept
   the height it was measured at as the run began, so a phone turned mid-run
   kept one line's room for a strip now three lines tall (lying over the
   timer) or three lines' room for one line (a gap). On a new width, while
@@ -5972,7 +5972,7 @@ From an exploratory QA run on 0.1.7.
   - The view moves with the room, once, as part of the relayout the turn
     makes anyway; it never moves for the strip after that.
 
-- **D-QLS-3. Escape is Stop while the machine runs, when nothing else
+- **D312. Escape is Stop while the machine runs, when nothing else
   takes it.** A keyboard had to Tab to Stop (one Tab at best, D293), and
   Escape is the key people reach for to cancel. It sends the same Stop as
   the top bar (`STOP_FAILURE`, never held behind another command), for any
@@ -6002,7 +6002,7 @@ From an exploratory QA run on 0.1.7.
 
 ### The keyboard's place, the QA run's leftovers (2026-12-03)
 
-- **D-QLF-1. The machine row's second after a run is a soft hold.** After
+- **D313. The machine row's second after a run is a soft hold.** After
   a stop the row had the focus (D292), but every button in it was disabled
   for that second, so a Tab within it went past the row to Decaid settings,
   a link that leaves the app (D292 had left it so). The same after a shot
@@ -6022,7 +6022,7 @@ From an exploratory QA run on 0.1.7.
     (Enter or Space, a shot, a drink, a group-head machine, the app going
     back to the coach): what was lost after a stop was this second.
 
-- **D-QLF-2. Next step and the alert's buttons are held softly, and hand the
+- **D314. Next step and the alert's buttons are held softly, and hand the
   focus on when they go.** Next step, Connect DE1, Connect scale and Let
   Decaid stop shots used MUI's `loading`, which disables, so a press from a
   keyboard dropped the focus to the page.
@@ -6043,7 +6043,7 @@ From an exploratory QA run on 0.1.7.
   - Connect scale held while the machine runs stays disabled: the strip
     says why, and a key on it would do nothing for a long while.
 
-- **D-QLF-3. The API key's field keeps the keyboard while a key is saved or
+- **D315. The API key's field keeps the keyboard while a key is saved or
   forgotten.** Enter in the field disabled it, and the focus went to the
   page; so did Save key, Forget key (the dialog gave the focus back to a
   disabled button) and the Keep my API key in Decaid switch.
@@ -6057,7 +6057,7 @@ From an exploratory QA run on 0.1.7.
 
 ### The top bar on a 320 px phone (2026-12-03)
 
-- **D-QLP-1. Under 360 px an upright phone's top bar closes up.** D308
+- **D316. Under 360 px an upright phone's top bar closes up.** D308
   left a 320 px phone about 30 px short: its bar needed 350 px (16 px left
   edge, the brand's 4 px, the row's 234 px, two 48 px ways out, 4 px right),
   so Exit ran 30 px past the screen's edge inside the clipped frame.
@@ -6083,7 +6083,7 @@ From an exploratory QA run on 0.1.7.
 
 ### Send in a long chat (2026-12-03)
 
-- **D-QLP-2. The thread takes the coach's messages a render behind, and
+- **D317. The thread takes the coach's messages a render behind, and
   Send is CafAI's own.** QA-0012 measured Send in the demo's long chat
   (about 50 messages, four shot cards) at 632-664 ms to the next paint in
   the dev build. In a production mock build, measured with the Event Timing

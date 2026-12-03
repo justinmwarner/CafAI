@@ -33,9 +33,9 @@
  * and one that ends leaves its room. A scale lost mid-run waits for the end:
  * the Weight readout says it meanwhile, and its Connect is held anyway. A
  * machine that drops mid-run keeps the hold until it is back (nothing else
- * says the run is over) or the view goes (D-QLS-1). A new width (a rotation)
+ * says the run is over) or the view goes (D310). A new width (a rotation)
  * sizes the room anew to the strip that was there as the run began, while it
- * still is (D-QLS-2).
+ * still is (D311).
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Alert, { type AlertColor } from '@mui/material/Alert';
@@ -232,7 +232,7 @@ function GatewayFix({ gateway }: { gateway: GatewayMode }) {
  * A new width while held (a rotation, a narrowed window) wraps the strip's
  * words anew: the room then takes the strip's new height, as long as the
  * strip is the one (`stripKind`) it was measured for. Any other strip, or
- * none, leaves the room as it was; and a room of none stays none (D-QLS-2).
+ * none, leaves the room as it was; and a room of none stays none (D311).
  */
 function AlertSlot({ held, stripKind, children }: { held: boolean; stripKind: string | null; children: ReactNode }) {
   const slot = useRef<HTMLDivElement>(null);
@@ -301,7 +301,7 @@ export function MachineAlerts({ liveView = false }: MachineAlertsProps) {
   const scaleAway = useSteadyFlag(scaleMissing && machineAwake, SCALE_AWAY_AFTER_MS);
   // The live view holds still while what it shows runs.
   const runOn = useTelemetry((s) => s.machineConnected && isStoppableMachineState(s.machine?.state?.state)) && liveView;
-  // A machine gone mid-run may still be running it: the hold lasts until the machine is back, or the view goes (D-QLS-1).
+  // A machine gone mid-run may still be running it: the hold lasts until the machine is back, or the view goes (D310).
   const [runWasOn, setRunWasOn] = useState(runOn);
   const [lostMidRun, setLostMidRun] = useState(false);
   const lost = liveView && !connected && (lostMidRun || runWasOn);

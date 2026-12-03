@@ -106,7 +106,7 @@ describe('Settings > Coach > Anthropic API key', () => {
     return () => release();
   }
 
-  it('from a keyboard, keeps the field usable while a save goes, so Enter in it leaves the focus there (D-QLF-3)', async () => {
+  it('from a keyboard, keeps the field usable while a save goes, so Enter in it leaves the focus there (D315)', async () => {
     const services = renderKey({ coach: { hasApiKey: false } });
     const release = slowSave(services);
     const user = userEvent.setup();
@@ -124,7 +124,7 @@ describe('Settings > Coach > Anthropic API key', () => {
     expect(input).not.toHaveAttribute('readonly');
   });
 
-  it('from a keyboard, Save key hands the focus to the field once the field is emptied (D-QLF-3)', async () => {
+  it('from a keyboard, Save key hands the focus to the field once the field is emptied (D315)', async () => {
     renderKey({ coach: { hasApiKey: false } });
     const user = userEvent.setup();
     await user.tab();

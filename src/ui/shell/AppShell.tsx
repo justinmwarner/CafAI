@@ -676,7 +676,7 @@ function Shell({ route, onNavigate, children }: AppShellProps) {
   const { heartbeat, host, telemetry } = useServices();
   useHeartbeatOnInteraction(heartbeat);
   useScaleRevive();
-  // Escape is Stop while the machine runs, when nothing open takes it first (D-QLS-3).
+  // Escape is Stop while the machine runs, when nothing open takes it first (D312).
   useEscapeToStop();
   useTimeToReadyChannel();
   // Before paint, so the first frame already respects the insets.

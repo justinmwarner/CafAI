@@ -5,7 +5,7 @@ import { machineRow, openApp, openSettingsGroup, pullShot } from './helpers.ts';
 
 /**
  * The keyboard keeps its place where a control it is on is held, goes or
- * is disabled under it, outside the coach's chat (D-QLF-1 to D-QLF-4): the
+ * is disabled under it, outside the coach's chat (D313-D315): the
  * machine row's starts after a run, Next step, the alert's Connect and the
  * API key's field. In a browser, as only a browser moves the focus off a
  * disabled button by itself.

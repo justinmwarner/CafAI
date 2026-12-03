@@ -1,5 +1,5 @@
 /**
- * Escape is Stop while the machine runs something (D-QLS-3), from anywhere in
+ * Escape is Stop while the machine runs something (D312), from anywhere in
  * the app, the same command the top bar's Stop sends, so a keyboard needs no
  * Tab to reach it. Only an Escape nothing else wanted:
  *

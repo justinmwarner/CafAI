@@ -190,7 +190,7 @@ describe('ShotView: Next step (6.7)', () => {
     renderShot(services);
     act(() => nextStep()!.click());
     act(() => nextStep()!.click());
-    // Its own skip holds it softly, so the keyboard stays on it (D-QLF-2).
+    // Its own skip holds it softly, so the keyboard stays on it (D314).
     expect(nextStep()).toHaveAttribute('aria-disabled', 'true');
     expect(stateCalls(services)).toEqual(['skipStep']);
     await act(async () => release());

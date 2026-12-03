@@ -111,7 +111,7 @@ describe('ChatSurface', () => {
     await waitFor(() => expect(handlers.onSend).toHaveBeenLastCalledWith('Why the bloom?'));
   });
 
-  it("empties the box on Send and leaves the thread to the coach: no copy of x-chat's own (D-QLP-2)", async () => {
+  it("empties the box on Send and leaves the thread to the coach: no copy of x-chat's own (D317)", async () => {
     const { handlers } = renderSurface({ messages: [] });
     const input = screen.getByTestId(TID.composerInput);
     // Shift+Enter is a new line; an Enter that ends an IME composition is the composition's.

@@ -6,7 +6,7 @@
  * x-chat runs in controlled mode: the coach engine owns every message, this
  * component maps CoachUiMessage[] onto x-chat messages on each render, and
  * Send is ours: it empties the composer and hands the text to `onSend`, never
- * through x-chat's send (D-QLP-2). The adapter, which x-chat still calls for
+ * through x-chat's send (D317). The adapter, which x-chat still calls for
  * anything else that sends, does the same and returns an already-closed
  * stream. Everything except text renders as `data-cafai-*` parts through our
  * own part components.
@@ -14,7 +14,7 @@
  * x-chat draws every row of the thread again for any change to its store or
  * its slotProps, so the thread takes the coach's messages a render behind
  * (useDeferredValue), slotProps never change, and each part's view is
- * memoized (D-QLP-2).
+ * memoized (D317).
  *
  * The live stats card (D91) is one more row at the end, on screen only: it
  * is never one of `messages`, so it is never stored or sent to the coach.
@@ -824,7 +824,7 @@ export function ChatSurface(props: ChatSurfaceProps) {
   } = props;
   // The composer follows the coach at once: Send is held the moment it is busy.
   const sendBlocked = liveBusy || inputDisabled;
-  // The thread a render behind (D-QLP-2): x-chat draws every row again for each new list of
+  // The thread a render behind (D317): x-chat draws every row again for each new list of
   // messages, so the coach's several updates for one Send are drawn together, in a render
   // that yields to the browser, not inside the tap. They switch together, so the thread,
   // its cards' busy and the stats card always agree.
@@ -950,7 +950,7 @@ export function ChatSurface(props: ChatSurfaceProps) {
     if (followerRef.current) openThread(followerRef.current);
   }, [firstId, followerRef, openThread]);
   // Once x-chat has drawn the rows (ThreadDrawn): it takes the messages into its store in an
-  // effect of its own, which after the thread's deferred render comes a commit later (D-QLP-2).
+  // effect of its own, which after the thread's deferred render comes a commit later (D317).
   const onThreadDrawn = useCallback(() => {
     if (followNextRef.current) {
       followNextRef.current = false;
@@ -970,7 +970,7 @@ export function ChatSurface(props: ChatSurfaceProps) {
     followerRef.current?.update();
   }, [statsAsked, followerRef]);
 
-  // Send is ours, not x-chat's (D-QLP-2): x-chat's own adds a message of its own to its store
+  // Send is ours, not x-chat's (D317): x-chat's own adds a message of its own to its store
   // and marks it sending, then sent, and each of those draws every row again inside the tap,
   // only for the engine's message to replace it. Ours empties the box and hands the text on.
   const composerStoreRef = useRef<ComposerStore | null>(null);

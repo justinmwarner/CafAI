@@ -41,7 +41,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Escape is Stop while the machine runs (D-QLS-3)', () => {
+describe('Escape is Stop while the machine runs (D312)', () => {
   it('stops a shot from anywhere nothing else takes it', async () => {
     const services = await renderPage(running('espresso'));
     await escapeOn(screen.getByRole('button', { name: 'Somewhere' }));
