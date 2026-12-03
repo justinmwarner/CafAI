@@ -31,7 +31,11 @@
  * moves: its place keeps the height it had as the run began, so a problem
  * that shows meanwhile lies over the view's heading, which has no controls,
  * and one that ends leaves its room. A scale lost mid-run waits for the end:
- * the Weight readout says it meanwhile, and its Connect is held anyway.
+ * the Weight readout says it meanwhile, and its Connect is held anyway. A
+ * machine that drops mid-run keeps the hold until it is back (nothing else
+ * says the run is over) or the view goes (D-QLS-1). A new width (a rotation)
+ * sizes the room anew to the strip that was there as the run began, while it
+ * still is (D-QLS-2).
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Alert, { type AlertColor } from '@mui/material/Alert';
@@ -93,6 +97,8 @@ function deviceErrorText(error: ConnectionError): string {
 }
 
 interface Problem {
+  /** Which problem it is, whatever its words: the held room follows only the one it was measured for. */
+  kind: string;
   severity: AlertColor;
   text: string;
   /** Only a problem that does not last by itself can be closed. */
@@ -105,7 +111,7 @@ interface Problem {
   textId?: string;
 }
 
-function SlimAlert({ severity, text, onClose, actions, textTestId, textId }: Problem) {
+function SlimAlert({ severity, text, onClose, actions, textTestId, textId }: Omit<Problem, 'kind'>) {
   let action: ReactNode = actions;
   if (onClose) {
     action = (
@@ -201,15 +207,36 @@ function GatewayFix({ gateway }: { gateway: GatewayMode }) {
  * The strip's place in the frame. In the flow, as tall as the strip; held, it
  * keeps the height it last had in the flow (none without a strip), whatever
  * the strip does, and the strip lies over what is under it.
+ *
+ * A new width while held (a rotation, a narrowed window) wraps the strip's
+ * words anew: the room then takes the strip's new height, as long as the
+ * strip is the one (`stripKind`) it was measured for. Any other strip, or
+ * none, leaves the room as it was; and a room of none stays none (D-QLS-2).
  */
-function AlertSlot({ held, children }: { held: boolean; children: ReactNode }) {
+function AlertSlot({ held, stripKind, children }: { held: boolean; stripKind: string | null; children: ReactNode }) {
   const slot = useRef<HTMLDivElement>(null);
-  const flowHeight = useRef(0);
+  const strip = useRef<HTMLDivElement>(null);
+  const flow = useRef<{ height: number; kind: string | null }>({ height: 0, kind: null });
+  const kind = useRef(stripKind);
+  useLayoutEffect(() => {
+    kind.current = stripKind;
+  });
   useLayoutEffect(() => {
     const node = slot.current;
     if (!node || !held) return;
-    node.style.height = `${flowHeight.current}px`;
+    const measured = flow.current;
+    node.style.height = `${measured.height}px`;
+    let width = node.offsetWidth;
+    const follow = () => {
+      // A new height alone (a keyboard, the browser's own bars) wraps nothing.
+      if (node.offsetWidth === width) return;
+      width = node.offsetWidth;
+      if (measured.height === 0 || kind.current !== measured.kind || !strip.current) return;
+      node.style.height = `${strip.current.offsetHeight}px`;
+    };
+    window.addEventListener('resize', follow);
     return () => {
+      window.removeEventListener('resize', follow);
       node.style.height = '';
     };
   }, [held]);
@@ -217,7 +244,7 @@ function AlertSlot({ held, children }: { held: boolean; children: ReactNode }) {
   useLayoutEffect(() => {
     if (held) return;
     const measure = () => {
-      flowHeight.current = slot.current?.offsetHeight ?? 0;
+      flow.current = { height: slot.current?.offsetHeight ?? 0, kind: kind.current };
     };
     measure();
     window.addEventListener('resize', measure);
@@ -226,7 +253,9 @@ function AlertSlot({ held, children }: { held: boolean; children: ReactNode }) {
   return (
     // Over the panes after it only while it may reach over them.
     <Box ref={slot} sx={{ flex: 'none', position: 'relative', zIndex: held ? 1 : 'auto' }}>
-      <Box sx={held ? { position: 'absolute', top: 0, left: 0, right: 0 } : undefined}>{children}</Box>
+      <Box ref={strip} sx={held ? { position: 'absolute', top: 0, left: 0, right: 0 } : undefined}>
+        {children}
+      </Box>
     </Box>
   );
 }
@@ -250,7 +279,14 @@ export function MachineAlerts({ liveView = false }: MachineAlertsProps) {
   const machineBusy = useTelemetry((s) => s.machineConnected && !AT_REST_STATES.has(s.machine?.state?.state ?? 'idle'));
   const scaleAway = useSteadyFlag(scaleMissing && machineAwake, SCALE_AWAY_AFTER_MS);
   // The live view holds still while what it shows runs.
-  const held = useTelemetry((s) => s.machineConnected && isStoppableMachineState(s.machine?.state?.state)) && liveView;
+  const runOn = useTelemetry((s) => s.machineConnected && isStoppableMachineState(s.machine?.state?.state)) && liveView;
+  // A machine gone mid-run may still be running it: the hold lasts until the machine is back, or the view goes (D-QLS-1).
+  const [runWasOn, setRunWasOn] = useState(runOn);
+  const [lostMidRun, setLostMidRun] = useState(false);
+  const lost = liveView && !connected && (lostMidRun || runWasOn);
+  if (runWasOn !== runOn) setRunWasOn(runOn);
+  if (lostMidRun !== lost) setLostMidRun(lost);
+  const held = runOn || lost;
   /** The scale's strip was up as the run began, so it stays. */
   const [scaleShown, setScaleShown] = useState(false);
   const scaleWordsId = useId();
@@ -279,12 +315,13 @@ export function MachineAlerts({ liveView = false }: MachineAlertsProps) {
   let problem: Problem | null = null;
   let scaleProblem = false;
   if (command.error !== null) {
-    problem = { severity: 'error', text: command.error, onClose: command.dismiss };
+    problem = { kind: 'command', severity: 'error', text: command.error, onClose: command.dismiss };
   } else if (unreachable) {
     // Ahead of Decaid's device error, which may be old (scanFailed stays, profileUploadFailed lasts until an upload works): with every command held, the strip says why.
-    problem = { severity: 'warning', text: "Can't reach Decaid. Trying again…" };
+    problem = { kind: 'unreachable', severity: 'warning', text: "Can't reach Decaid. Trying again…" };
   } else if (deviceError !== null && deviceError.timestamp !== closedDeviceError) {
     problem = {
+      kind: 'device',
       severity: deviceError.severity === 'warning' ? 'warning' : 'error',
       text: deviceErrorText(deviceError),
       onClose: () => setClosedDeviceError(deviceError.timestamp),
@@ -293,16 +330,18 @@ export function MachineAlerts({ liveView = false }: MachineAlertsProps) {
     // Only the DE1's own failed Connect takes the machine's words; a scale not found says so in the scale's alert, once the DE1 is back.
     const failed = connect.failure?.kind === 'machine' ? connect.failure.text : null;
     problem = {
+      kind: 'machine',
       severity: 'warning',
       text: connect.pending ? LOOKING[connect.pending] : (failed ?? NOT_CONNECTED),
       actions: <ConnectButtons connect={connect} machine scale={scaleMissing} holdScale={false} />,
     };
   } else if (machineError) {
-    problem = { severity: 'error', text: 'The machine reports an error. Check it first.' };
+    problem = { kind: 'machineError', severity: 'error', text: 'The machine reports an error. Check it first.' };
   } else if (refill) {
-    problem = { severity: 'warning', text: 'Refill the water tank to continue.' };
+    problem = { kind: 'refill', severity: 'warning', text: 'Refill the water tank to continue.' };
   } else if (gateway.mode === 'full') {
     problem = {
+      kind: 'gateway',
       severity: 'warning',
       text: gateway.error ?? GATEWAY_FULL,
       textTestId: TID.gatewayAlert,
@@ -315,6 +354,7 @@ export function MachineAlerts({ liveView = false }: MachineAlertsProps) {
     if (connect.pending === 'scale') text = LOOKING.scale;
     else if (machineBusy) text = SCALE_HELD;
     problem = {
+      kind: 'scale',
       severity: 'warning',
       text,
       textId: scaleWordsId,
@@ -324,5 +364,9 @@ export function MachineAlerts({ liveView = false }: MachineAlertsProps) {
   useEffect(() => {
     if (!held) setScaleShown(scaleProblem);
   }, [held, scaleProblem]);
-  return <AlertSlot held={held}>{problem === null ? null : <SlimAlert {...problem} />}</AlertSlot>;
+  return (
+    <AlertSlot held={held} stripKind={problem?.kind ?? null}>
+      {problem === null ? null : <SlimAlert {...problem} />}
+    </AlertSlot>
+  );
 }
