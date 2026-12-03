@@ -988,6 +988,12 @@ export function ChatSurface(props: ChatSurfaceProps) {
     (event: KeyboardEvent<HTMLTextAreaElement>) => {
       // Enter sends, Shift+Enter is a new line, and Enter that ends an IME composition is the composition's.
       if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+      // WebKit ends the composition first and marks its Enter only with keyCode 229: it sends
+      // nothing, and nor does x-chat's own Enter, which skips an Enter already handled.
+      if (event.nativeEvent.keyCode === 229) {
+        event.preventDefault();
+        return;
+      }
       event.preventDefault();
       sendDraft();
     },

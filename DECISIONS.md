@@ -5989,6 +5989,10 @@ From an exploratory QA run on 0.1.7.
     (`aria-expanded`). Escape closes that; the next Escape stops. A tooltip
     hovered over the icon-only Stop costs one Escape more, which was judged
     better than an Escape that both closes the tooltip and stops the shot.
+    But not while the focus is in the machine row: after Enter on an
+    icon-only start the focus stays on Stop, its name open in a tooltip,
+    and that is the keyboard's commonest way to a run, so there the first
+    Escape both closes the name and stops.
   - Never from a text field or a select (`isTextEntry`): their Escape is
     theirs whether they use it or not (the composer's draft, a phone's
     keyboard, the TDS field, Settings' search), and the barista typing
@@ -6021,6 +6025,9 @@ From an exploratory QA run on 0.1.7.
   - Stop itself already kept the keyboard's place in every flow tried
     (Enter or Space, a shot, a drink, a group-head machine, the app going
     back to the coach): what was lost after a stop was this second.
+  - A press that goes down during the hold does nothing when it ends after
+    it: a Space let go, or a finger lifted, a moment after the second is
+    over would otherwise pull a shot from a press made while held.
 
 - **D314. Next step and the alert's buttons are held softly, and hand the
   focus on when they go.** Next step, Connect DE1, Connect scale and Let

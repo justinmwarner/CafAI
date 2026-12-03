@@ -117,6 +117,8 @@ describe('ChatSurface', () => {
     // Shift+Enter is a new line; an Enter that ends an IME composition is the composition's.
     await userEvent.type(input, 'Kenya{Shift>}{Enter}{/Shift}washed');
     fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    // WebKit ends the composition before its Enter, and marks that Enter only with keyCode 229.
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
     expect(handlers.onSend).not.toHaveBeenCalled();
     expect(input).toHaveValue('Kenya\nwashed');
     // Whitespace alone sends nothing.

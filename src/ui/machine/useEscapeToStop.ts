@@ -11,7 +11,8 @@
  *   or a select, whose Escape is theirs (clear, close the keyboard, undo the
  *   choice), whether they use it or not;
  * - not while something it could be closing is open: a tooltip (WCAG 1.4.13
- *   has Escape dismiss one), a dialog, a menu, a popover or popper (a picker,
+ *   has Escape dismiss one; but not while the focus is on the machine row,
+ *   whose icon-only buttons show their own name in one), a dialog, a menu, a popover or popper (a picker,
  *   a select's list), or the focused control's own expanded part
  *   (`aria-expanded`). Escape closes that first; a second one stops;
  * - a plain press: no modifier, no auto-repeat of a key held down, not part
@@ -24,6 +25,7 @@ import { useEffect, useMemo } from 'react';
 import { isStoppableMachineState } from '../../api/machineStates.ts';
 import { useServices, useTelemetry } from '../../app/services.tsx';
 import { isTextEntry } from '../shell/useShotFocus.ts';
+import { TID } from '../testIds.ts';
 import { machineCommandsFor, STOP_FAILURE } from './useMachineCommands.ts';
 
 /** What an Escape could be closing instead: open, it takes the Escape. */
@@ -51,8 +53,14 @@ export function isEscapeForStop(event: KeyboardEvent): boolean {
     if (isTextEntry(target) || target.tagName === 'SELECT') return false;
     if (target.getAttribute('aria-expanded') === 'true') return false;
   }
+  // A tooltip shown for the machine row's own focused button (the icon-only Stop the focus
+  // stays on after Enter on a start) is no reason to wait: that Escape is the row's.
+  const onRow = target instanceof Element && target.closest(`[data-testid="${TID.machineRow}"]`) !== null;
   const doc = target instanceof Node ? (target.ownerDocument ?? document) : document;
-  for (const open of doc.querySelectorAll(OPEN_ELSEWHERE)) if (shown(open)) return false;
+  for (const open of doc.querySelectorAll(OPEN_ELSEWHERE)) {
+    if (onRow && open.matches('[role="tooltip"]')) continue;
+    if (shown(open)) return false;
+  }
   return true;
 }
 

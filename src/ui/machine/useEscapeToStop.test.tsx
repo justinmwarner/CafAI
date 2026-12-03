@@ -5,6 +5,7 @@ import Dialog from '@mui/material/Dialog';
 import type { TelemetryState } from '../../api/types.ts';
 import { createFakeServices, IDLE_TELEMETRY, type FakeServices } from '../testing/fakeServices.ts';
 import { renderWithServices } from '../testing/renderWithServices.tsx';
+import { TID } from '../testIds.ts';
 import { useEscapeToStop } from './useEscapeToStop.ts';
 
 const running = (state: string): Partial<TelemetryState> => ({
@@ -99,6 +100,23 @@ describe('Escape is Stop while the machine runs (D312)', () => {
     const tooltip = screen.getByRole('tooltip');
     vi.spyOn(tooltip, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 40, 20)] as unknown as DOMRectList);
     await escapeOn(document.body);
+    expect(stops(services)).toEqual(['idle']);
+  });
+
+  it("stops with a tooltip on screen when the focus is on the machine row, as the icon-only Stop's own name is", async () => {
+    const services = await renderPage(
+      running('espresso'),
+      <>
+        <div data-testid={TID.machineRow}>
+          <button type="button">Stop</button>
+        </div>
+        <div role="tooltip">Stop</div>
+      </>,
+    );
+    vi.spyOn(screen.getByRole('tooltip'), 'getClientRects').mockReturnValue([new DOMRect(0, 0, 40, 20)] as unknown as DOMRectList);
+    await escapeOn(screen.getByRole('button', { name: 'Somewhere' }));
+    expect(stops(services), 'elsewhere, the tooltip closes first').toEqual([]);
+    await escapeOn(screen.getByRole('button', { name: 'Stop' }));
     expect(stops(services)).toEqual(['idle']);
   });
 

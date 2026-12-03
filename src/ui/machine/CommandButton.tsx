@@ -40,6 +40,8 @@ export function CommandButton({ actionName, busy, pending, held = false, disable
   const ownId = useId();
   /** The action Space went down on. */
   const spaceOn = useRef<string | null>(null);
+  /** The press now ending went down while the button was held: a Space or a pointer let go after the hold still does nothing. */
+  const pressHeld = useRef(false);
   const resting = held && !soft && !disabled;
   return (
     <Button
@@ -49,12 +51,22 @@ export function CommandButton({ actionName, busy, pending, held = false, disable
       aria-disabled={soft || resting || undefined}
       data-held={resting || undefined}
       disableRipple={resting || undefined}
+      onPointerDown={(event) => {
+        pressHeld.current = resting;
+        props.onPointerDown?.(event);
+      }}
       onClick={(event) => {
-        if (!soft && !resting) onClick?.(event);
+        const heldAtPress = pressHeld.current;
+        pressHeld.current = false;
+        if (!soft && !resting && !heldAtPress) onClick?.(event);
       }}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key === 'Enter' && event.repeat) event.preventDefault();
-        if (event.key === ' ' && !event.repeat) spaceOn.current = actionName;
+        if (event.key === 'Enter' && !event.repeat) pressHeld.current = resting;
+        if (event.key === ' ' && !event.repeat) {
+          spaceOn.current = actionName;
+          pressHeld.current = resting;
+        }
       }}
       onKeyUp={(event: KeyboardEvent) => {
         if (event.key !== ' ') return;
