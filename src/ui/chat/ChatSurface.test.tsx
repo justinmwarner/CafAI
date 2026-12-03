@@ -111,6 +111,29 @@ describe('ChatSurface', () => {
     await waitFor(() => expect(handlers.onSend).toHaveBeenLastCalledWith('Why the bloom?'));
   });
 
+  it("empties the box on Send and leaves the thread to the coach: no copy of x-chat's own (D-QLP-2)", async () => {
+    const { handlers } = renderSurface({ messages: [] });
+    const input = screen.getByTestId(TID.composerInput);
+    // Shift+Enter is a new line; an Enter that ends an IME composition is the composition's.
+    await userEvent.type(input, 'Kenya{Shift>}{Enter}{/Shift}washed');
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(handlers.onSend).not.toHaveBeenCalled();
+    expect(input).toHaveValue('Kenya\nwashed');
+    // Whitespace alone sends nothing.
+    await userEvent.clear(input);
+    await userEvent.type(input, '   {Enter}');
+    expect(handlers.onSend).not.toHaveBeenCalled();
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '  Kenya, washed  ');
+    await userEvent.click(screen.getByTestId(TID.composerSend));
+    expect(handlers.onSend).toHaveBeenCalledTimes(1);
+    expect(handlers.onSend).toHaveBeenCalledWith('Kenya, washed');
+    expect(input).toHaveValue('');
+    // The coach's messages are the thread: the mock engine added none, so there is none.
+    expect(screen.queryByText('Kenya, washed')).toBeNull();
+  });
+
   it("draws the composer's placeholder in the muted ink at full strength, not x-chat's faded grey", () => {
     renderSurface();
     // jsdom computes no ::placeholder style, so read the rule the page was given.

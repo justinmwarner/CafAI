@@ -6080,3 +6080,47 @@ From an exploratory QA run on 0.1.7.
   - Turned down: Decaid settings in the Settings tab only on a narrow phone
     (it is on every screen so nobody is stuck, D13), smaller row buttons
     (under 44 px), and a scrolling bar.
+
+### Send in a long chat (2026-12-03)
+
+- **D-QLP-2. The thread takes the coach's messages a render behind, and
+  Send is CafAI's own.** QA-0012 measured Send in the demo's long chat
+  (about 50 messages, four shot cards) at 632-664 ms to the next paint in
+  the dev build. In a production mock build, measured with the Event Timing
+  API (Playwright, 390x844, the Send click's interaction, median of runs):
+
+  | Send, chat        | before, 1x | after, 1x | before, 4x CPU | after, 4x CPU |
+  |-------------------|-----------:|----------:|---------------:|--------------:|
+  | long (demo)       | 240-264 ms | 40 ms     | 1150-1420 ms   | 176 ms        |
+  | short (new bag)   | 56 ms      | 16-24 ms  | 270-410 ms     | 48-56 ms      |
+  | a keystroke, long | 48 ms      | 24 ms     | 240 ms         | 112 ms        |
+
+  The cause was x-chat (9.0.0-alpha.18) drawing every row of the thread
+  again, five times inside the tap: for its own copy of the sent message
+  (added, then marked sending and sent), for each new list of messages the
+  engine emitted, and for each change to `slotProps`, which reaches every
+  row through one context (the Send button's hold and the placeholder were
+  in it). Every card under those rows drew again with them. So:
+  - Send is CafAI's: the composer's submit and Enter (not Shift+Enter, not
+    an Enter that ends an IME composition) read x-chat's composer value,
+    empty it and call `onSend`; x-chat's own send, which added a message
+    the engine's then replaced, is never reached. The adapter stays for
+    anything else of x-chat's that sends.
+  - The thread (`messages`, `busy` for the cards, the stats card) is a
+    `useDeferredValue` of the props: the engine's several updates for one
+    Send are drawn together in a render that yields to the browser. Send's
+    hold is not deferred: it reaches the button, as the placeholder reaches
+    the box, through a context of CafAI's and x-chat's `composerInput` and
+    `composerSendButton` slots, so `slotProps` never change.
+  - Following the newest message runs once x-chat has drawn the rows
+    (`ThreadDrawn`, on x-chat's store), not when CafAI hands them over:
+    x-chat takes controlled messages into its store in an effect, a commit
+    after a deferred render, and the follow ran on the old rows (the e2e of
+    Type the details caught it).
+  - Each part's view, the shot card's sparkline and the stats card are
+    memoized, so a row drawn again leaves its card alone.
+  - Left: x-chat still draws every row for any change to its store, the
+    composer's value included (its `messageAuthor` selector, memoized per
+    store state, returns a new author for every row), so a keystroke and
+    the box emptying on Send each cost one pass over the thread: most of
+    the 176 ms at 4x. Only a change in x-chat removes that.

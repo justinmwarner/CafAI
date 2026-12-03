@@ -5,9 +5,16 @@
  *
  * x-chat runs in controlled mode: the coach engine owns every message, this
  * component maps CoachUiMessage[] onto x-chat messages on each render, and
- * the adapter's sendMessage only forwards the text to `onSend` and returns an
- * already-closed stream. Everything except text renders as `data-cafai-*`
- * parts through our own part components.
+ * Send is ours: it empties the composer and hands the text to `onSend`, never
+ * through x-chat's send (D-QLP-2). The adapter, which x-chat still calls for
+ * anything else that sends, does the same and returns an already-closed
+ * stream. Everything except text renders as `data-cafai-*` parts through our
+ * own part components.
+ *
+ * x-chat draws every row of the thread again for any change to its store or
+ * its slotProps, so the thread takes the coach's messages a render behind
+ * (useDeferredValue), slotProps never change, and each part's view is
+ * memoized (D-QLP-2).
  *
  * The live stats card (D91) is one more row at the end, on screen only: it
  * is never one of `messages`, so it is never stored or sent to the coach.
@@ -15,15 +22,19 @@
  */
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useDeferredValue,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type FormEvent,
+  type RefObject,
 } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -34,9 +45,19 @@ import Typography from '@mui/material/Typography';
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded';
 import SpeedRounded from '@mui/icons-material/SpeedRounded';
 import { createPortal } from 'react-dom';
-import { ChatBox, type ChatBoxFeatures, type ChatBoxSlotProps, type ChatBoxSlots } from '@mui/x-chat';
+import {
+  ChatBox,
+  ChatComposerSendButton,
+  ChatComposerTextArea,
+  type ChatBoxFeatures,
+  type ChatBoxSlotProps,
+  type ChatBoxSlots,
+  type ChatComposerSendButtonProps,
+  type ChatComposerTextAreaProps,
+} from '@mui/x-chat';
 import {
   useChatComposer,
+  useChatStore,
   useMessageListContext,
   type ChatAdapter,
   type ChatLocaleText,
@@ -262,7 +283,7 @@ function cardOf<K extends CardKind>(data: unknown, kind: K): Extract<CoachUiPart
   return part !== null && typeof part === 'object' && part.kind === kind ? (part as Extract<CoachUiPart, { kind: K }>) : null;
 }
 
-function TemplatesView({ data }: { data: unknown }) {
+const TemplatesView = memo(function TemplatesView({ data }: { data: unknown }) {
   const { busy, actions } = usePartsContext();
   const part = cardOf(data, 'templates');
   if (!part) return null;
@@ -276,9 +297,9 @@ function TemplatesView({ data }: { data: unknown }) {
       onPick={(templateId) => actions.pickTemplate(part.requestId, templateId)}
     />
   );
-}
+});
 
-function OptionsView({ data }: { data: unknown }) {
+const OptionsView = memo(function OptionsView({ data }: { data: unknown }) {
   const { busy, actions } = usePartsContext();
   const part = cardOf(data, 'options');
   if (!part) return null;
@@ -295,9 +316,9 @@ function OptionsView({ data }: { data: unknown }) {
       onAnswer={(selected, otherText) => actions.answerOptions(part.requestId, selected, otherText)}
     />
   );
-}
+});
 
-function DiffView({ data }: { data: unknown }) {
+const DiffView = memo(function DiffView({ data }: { data: unknown }) {
   const { busy, actions } = usePartsContext();
   const part = cardOf(data, 'diff');
   if (!part) return null;
@@ -309,9 +330,9 @@ function DiffView({ data }: { data: unknown }) {
       onDecline={() => actions.decline(part.requestId)}
     />
   );
-}
+});
 
-function ShotView({ data }: { data: unknown }) {
+const ShotView = memo(function ShotView({ data }: { data: unknown }) {
   const { busy, graphShotId, hasOpenGraph, hasShotTds, actions } = usePartsContext();
   const part = cardOf(data, 'shot');
   if (!part) return null;
@@ -330,9 +351,9 @@ function ShotView({ data }: { data: unknown }) {
       onSaveTds={hasShotTds ? (tdsPct) => actions.shotTds(part.shotId, tdsPct) : undefined}
     />
   );
-}
+});
 
-function BeanPickerView({ data }: { data: unknown }) {
+const BeanPickerView = memo(function BeanPickerView({ data }: { data: unknown }) {
   const { busy, actions } = usePartsContext();
   const part = cardOf(data, 'beanPicker');
   if (!part) return null;
@@ -349,9 +370,9 @@ function BeanPickerView({ data }: { data: unknown }) {
       onPhoto={actions.bagPhoto}
     />
   );
-}
+});
 
-function BagConfirmView({ data }: { data: unknown }) {
+const BagConfirmView = memo(function BagConfirmView({ data }: { data: unknown }) {
   const { busy, actions } = usePartsContext();
   const part = cardOf(data, 'bagConfirm');
   if (!part) return null;
@@ -367,9 +388,9 @@ function BagConfirmView({ data }: { data: unknown }) {
       onDraft={actions.draftBag}
     />
   );
-}
+});
 
-function GrinderOfferView({ data }: { data: unknown }) {
+const GrinderOfferView = memo(function GrinderOfferView({ data }: { data: unknown }) {
   const { busy, actions } = usePartsContext();
   const part = cardOf(data, 'grinderOffer');
   if (!part) return null;
@@ -381,30 +402,30 @@ function GrinderOfferView({ data }: { data: unknown }) {
       onDecline={() => actions.declineGrinder(part.requestId)}
     />
   );
-}
+});
 
-function NoticeView({ data }: { data: unknown }) {
+const NoticeView = memo(function NoticeView({ data }: { data: unknown }) {
   const part = cardOf(data, 'notice');
   return part ? <Notice tone={part.tone} text={part.text} progress={part.progress} /> : null;
-}
+});
 
 /** A fun fact under the coach's reply to a shot (D202). */
-function FactView({ data }: { data: unknown }) {
+const FactView = memo(function FactView({ data }: { data: unknown }) {
   const part = cardOf(data, 'fact');
   return part ? <FactCard text={part.text} source={part.source} /> : null;
-}
+});
 
 /** The sites the coach's words cite, under them (D203). */
-function SourcesView({ data }: { data: unknown }) {
+const SourcesView = memo(function SourcesView({ data }: { data: unknown }) {
   const part = cardOf(data, 'sources');
   return part && part.sites.length > 0 ? <SourcesLine sites={part.sites} /> : null;
-}
+});
 
 /** The coach paused by the month's budget, in place of its reply (D240). */
-function BudgetPausedView({ data }: { data: unknown }) {
+const BudgetPausedView = memo(function BudgetPausedView({ data }: { data: unknown }) {
   const part = cardOf(data, 'budgetPaused');
   return part ? <BudgetPausedCard budgetUsd={part.budgetUsd} resumesOn={part.resumesOn} /> : null;
-}
+});
 
 /** From this many seconds the thinking row says what the coach waits on, when CafAI knows (D281). */
 export const THINKING_NOTE_AFTER_S = 10;
@@ -458,12 +479,15 @@ function ThinkingView() {
   );
 }
 
-function TextView({ part, message }: ChatPartRendererProps<Extract<ChatMessagePart, { type: 'text' }>>) {
+const TextView = memo(function TextView({ part, message }: ChatPartRendererProps<Extract<ChatMessagePart, { type: 'text' }>>) {
   // What the barista typed stays verbatim; model text gets the safe light formatting.
   return message.role === 'user' ? <>{part.text}</> : <RichText text={part.text} streaming={part.state === 'streaming'} />;
-}
+});
 
 type DataRendererProps = ChatPartRendererProps<Extract<ChatMessagePart, { type: `data-${string}` }>>;
+
+/** The stats card reads the machine itself: nothing a row's redraw changes reaches it. */
+const StatsView = memo(StatsCard);
 
 // Every part kind needs its renderer here: x-chat draws a data part it has
 // none for as its raw JSON in a <pre>, which is what a build older than a kind
@@ -482,7 +506,7 @@ const PART_RENDERERS: ChatPartRendererMap = {
   [`${DATA_PREFIX}sources`]: ({ part }: DataRendererProps) => <SourcesView data={part.data} />,
   [`${DATA_PREFIX}budgetPaused`]: ({ part }: DataRendererProps) => <BudgetPausedView data={part.data} />,
   [THINKING_TYPE]: () => <ThinkingView />,
-  [STATS_TYPE]: () => <StatsCard />,
+  [STATS_TYPE]: () => <StatsView />,
 };
 
 /** x-chat's own grouping key: the author, else the role. */
@@ -611,6 +635,30 @@ function TasteRow({ narrow }: { narrow: boolean }) {
   return <TastePrompts draft={composer.value} onDraft={composer.setValue} narrow={narrow} />;
 }
 
+type ComposerStore = ReturnType<typeof useChatStore<string>>;
+
+/** Hands x-chat's store to ChatSurface's own Send, which lives outside the chat. Never re-renders. */
+function ComposerStoreHandle({ handle }: { handle: RefObject<ComposerStore | null> }) {
+  const store = useChatStore();
+  useLayoutEffect(() => {
+    handle.current = store;
+    return () => {
+      handle.current = null;
+    };
+  }, [handle, store]);
+  return null;
+}
+
+/** Calls `onDrawn` after each commit in which x-chat drew a new list of messages. */
+function ThreadDrawn({ onDrawn }: { onDrawn: () => void }) {
+  const store = useChatStore<string>();
+  const drawn = useSyncExternalStore(store.subscribe, () => store.state.messagesById);
+  useLayoutEffect(() => {
+    onDrawn();
+  }, [drawn, onDrawn]);
+  return null;
+}
+
 /**
  * Keeps the draft outside the chat, which a visit to another screen unmounts
  * (D296), and swaps it as another bag's chat opens. The chat's first
@@ -710,6 +758,21 @@ function useFollowNewest(
   return followerRef;
 }
 
+/** The composer's placeholder and whether Send is held, which change as the coach works. */
+const ComposerStateContext = createContext<{ placeholder?: string; sendBlocked: boolean }>({ sendBlocked: false });
+
+/** x-chat's own message box, its placeholder read from ComposerStateContext. */
+function ComposerInput(props: ChatComposerTextAreaProps) {
+  const { placeholder } = useContext(ComposerStateContext);
+  return <ChatComposerTextArea {...props} placeholder={placeholder} />;
+}
+
+/** x-chat's own Send, held from ComposerStateContext while the coach is busy or the input is off. */
+function ComposerSendButton(props: ChatComposerSendButtonProps) {
+  const { sendBlocked } = useContext(ComposerStateContext);
+  return <ChatComposerSendButton {...props} disabled={sendBlocked} />;
+}
+
 const SLOTS: ChatBoxSlots = {
   composerAttachButton: null,
   messageAvatar: null,
@@ -720,6 +783,8 @@ const SLOTS: ChatBoxSlots = {
   scrollToBottom: LatestCue,
   // x-chat moves its suggestions to the middle of an empty thread unless it has an empty state to show there.
   emptyState: EmptyThread,
+  composerInput: ComposerInput,
+  composerSendButton: ComposerSendButton,
 };
 
 /** x-chat draws the suggestions slot only while it has suggestions; PromptRow never hands them to the composer. */
@@ -745,19 +810,27 @@ function closedStream(): ReadableStream<never> {
 
 export function ChatSurface(props: ChatSurfaceProps) {
   const {
-    messages,
-    busy,
+    messages: liveMessages,
+    busy: liveBusy,
     inputDisabled = false,
     placeholder,
     graphShotId = null,
     onOpenGraph,
-    statsCard = false,
+    statsCard: liveStatsCard = false,
     onStats,
     waitNote = null,
     drafts,
     bagId = null,
   } = props;
-  const sendBlocked = busy || inputDisabled;
+  // The composer follows the coach at once: Send is held the moment it is busy.
+  const sendBlocked = liveBusy || inputDisabled;
+  // The thread a render behind (D-QLP-2): x-chat draws every row again for each new list of
+  // messages, so the coach's several updates for one Send are drawn together, in a render
+  // that yields to the browser, not inside the tap. They switch together, so the thread,
+  // its cards' busy and the stats card always agree.
+  const messages = useDeferredValue(liveMessages);
+  const busy = useDeferredValue(liveBusy);
+  const statsCard = useDeferredValue(liveStatsCard);
   // A boolean, not the raw (often inline, identity-changing) callback: keeps
   // partsContext stable so part renderers do not re-render on every parent render.
   const hasOpenGraph = onOpenGraph !== undefined;
@@ -876,7 +949,9 @@ export function ChatSurface(props: ChatSurfaceProps) {
   useLayoutEffect(() => {
     if (followerRef.current) openThread(followerRef.current);
   }, [firstId, followerRef, openThread]);
-  useLayoutEffect(() => {
+  // Once x-chat has drawn the rows (ThreadDrawn): it takes the messages into its store in an
+  // effect of its own, which after the thread's deferred render comes a commit later (D-QLP-2).
+  const onThreadDrawn = useCallback(() => {
     if (followNextRef.current) {
       followNextRef.current = false;
       followerRef.current?.resume();
@@ -884,7 +959,7 @@ export function ChatSurface(props: ChatSurfaceProps) {
     followerRef.current?.update();
     // x-chat may put a row back where it was in its own commit, after this one (followNewest.ts's settle).
     queueMicrotask(() => followerRef.current?.settle());
-  }, [chatMessages, followerRef]);
+  }, [followerRef]);
   // Stats: the card is (or has just become) the newest row. Shown afresh, as
   // a new thread is, so a card taller than the view shows from its start
   // again, however far the reader had scrolled. After the effect above, which
@@ -895,19 +970,44 @@ export function ChatSurface(props: ChatSurfaceProps) {
     followerRef.current?.update();
   }, [statsAsked, followerRef]);
 
-  const onComposerKeyDown = useCallback((event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // Enter sends unless sending is blocked; then it does nothing, and the draft stays.
-    if (event.key === 'Enter' && !event.shiftKey && sendBlockedRef.current) event.preventDefault();
+  // Send is ours, not x-chat's (D-QLP-2): x-chat's own adds a message of its own to its store
+  // and marks it sending, then sent, and each of those draws every row again inside the tap,
+  // only for the engine's message to replace it. Ours empties the box and hands the text on.
+  const composerStoreRef = useRef<ComposerStore | null>(null);
+  const sendDraft = useCallback(() => {
+    const store = composerStoreRef.current;
+    // Blocked, or nothing to send: nothing happens, and the draft stays.
+    if (!store || sendBlockedRef.current || store.state.composerIsComposing) return;
+    const text = store.state.composerValue.trim();
+    if (!text) return;
+    store.clearComposer();
+    followNextRef.current = true;
+    propsRef.current.onSend(text);
   }, []);
-  const onComposerSubmit = useCallback((event: FormEvent<HTMLFormElement>) => {
-    if (sendBlockedRef.current) event.preventDefault();
-  }, []);
+  const onComposerKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      // Enter sends, Shift+Enter is a new line, and Enter that ends an IME composition is the composition's.
+      if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      sendDraft();
+    },
+    [sendDraft],
+  );
+  const onComposerSubmit = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      sendDraft();
+    },
+    [sendDraft],
+  );
 
+  // Nothing here changes as the coach works: x-chat hands slotProps to every row through one
+  // context, so a change would draw the whole thread again. The placeholder and Send's hold
+  // reach the composer through ComposerStateContext instead.
   const slotProps = useMemo<ChatBoxSlotProps>(
     () => ({
       composerRoot: { variant: 'compact', onSubmit: onComposerSubmit },
       composerInput: {
-        placeholder,
         maxRows: 4,
         onKeyDown: onComposerKeyDown,
         'data-testid': TID.composerInput,
@@ -915,16 +1015,17 @@ export function ChatSurface(props: ChatSurfaceProps) {
         ...SECRET_FIELD,
       } as ChatBoxSlotProps['composerInput'],
       composerSendButton: {
-        disabled: sendBlocked,
         'data-testid': TID.composerSend,
       } as ChatBoxSlotProps['composerSendButton'],
       messageGroup,
     }),
-    [placeholder, sendBlocked, onComposerKeyDown, onComposerSubmit, messageGroup],
+    [onComposerKeyDown, onComposerSubmit, messageGroup],
   );
+  const composerState = useMemo(() => ({ placeholder, sendBlocked }), [placeholder, sendBlocked]);
 
   return (
     <PartsContext.Provider value={partsContext}>
+      <ComposerStateContext.Provider value={composerState}>
       <CueSlotContext.Provider value={cueSlotContext}>
       {/* Every word and picture in the chat stays out of Clarity's recordings (D214). */}
       <Box ref={rootRef} data-testid={TID.chat} data-busy={busy || undefined} {...MASK} sx={chatSx}>
@@ -941,10 +1042,13 @@ export function ChatSurface(props: ChatSurfaceProps) {
           initialComposerValue={firstDraft}
           sx={{ height: '100%', bgcolor: 'transparent' }}
         >
+          <ComposerStoreHandle handle={composerStoreRef} />
+          <ThreadDrawn onDrawn={onThreadDrawn} />
           {drafts && bagId !== null ? <DraftKeeper drafts={drafts} bagId={bagId} /> : null}
         </ChatBox>
       </Box>
       </CueSlotContext.Provider>
+      </ComposerStateContext.Provider>
     </PartsContext.Provider>
   );
 }

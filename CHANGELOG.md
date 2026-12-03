@@ -93,6 +93,11 @@ workflow checks against it. Settings > About shows the version you run.
 
 ### The coach's chat
 
+- **Send answers at once in a long chat.** In a chat of fifty messages and
+  a few shot cards, the box emptied about a quarter of a second after the
+  tap on a desktop, and over a second on a slow tablet; now it takes about
+  a sixth of that, and typing there is about twice as quick. The coach's
+  cards no longer redraw while it replies.
 - **The keyboard keeps its place in the chat.** After Use this, a taste
   answer, Confirm or Type the details, the focus moves on to the card (or
   the bag's Name) instead of being lost. A tap moves nothing.
