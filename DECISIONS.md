@@ -6054,3 +6054,29 @@ From an exploratory QA run on 0.1.7.
     the field leaves the focus in it, now "Replace the key".
   - After a tap everything is disabled while it works, as before: a phone's
     keyboard then goes away, and nothing draws a ring.
+
+### The top bar on a 320 px phone (2026-12-03)
+
+- **D-QLP-1. Under 360 px an upright phone's top bar closes up.** D308
+  left a 320 px phone about 30 px short: its bar needed 350 px (16 px left
+  edge, the brand's 4 px, the row's 234 px, two 48 px ways out, 4 px right),
+  so Exit ran 30 px past the screen's edge inside the clipped frame.
+  `topBarFit` now has `tight` for an upright phone under 360 px
+  (`UPRIGHT_TIGHT_UNDER`), and there the bar:
+  - keeps 2 px at each edge, the first and last buttons' own padding making
+    up the rest (13 px and 12 px to the icons);
+  - drops the brand, which had already given way to nothing but its
+    padding at that width;
+  - sets the row's buttons touching (no 2 px gaps) and Sleep 4 px from Hot
+    water, not 6 px;
+  - makes Decaid settings and Exit 44x44, the row's icon size, under the
+    theme's 48 px.
+  The bar needs 316 px, 4 px to spare at 320. From 360 px nothing changes,
+  and no button's words are touched: an upright phone's row is icons at
+  every width under 440 px (D308). The e2e checks the bar at 320x640 on
+  every tab, while steaming (Stop in Steam's place) and asleep (Wake
+  alone): every button whole on screen and at least 44 px, nothing past
+  the bar's or the frame's sides.
+  - Turned down: Decaid settings in the Settings tab only on a narrow phone
+    (it is on every screen so nobody is stuck, D13), smaller row buttons
+    (under 44 px), and a scrolling bar.

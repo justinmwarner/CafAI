@@ -250,3 +250,47 @@ test('the bag header keeps the picker, the version and New bag on one row', asyn
   expect(row.height, 'the header is one row tall').toBeLessThanOrEqual(65);
   await expectNoSidewaysOverflow(page, 'the coach with a bag');
 });
+
+/** Each of the top bar's buttons, by its name, whole on screen and a 44 px target; and the bar holds nothing past its sides. */
+async function expectBarFits(page: Page, where: string): Promise<void> {
+  const bar = page.getByRole('banner');
+  const buttons = bar.locator('button, a[href]');
+  const count = await buttons.count();
+  expect(count, `${where}: the bar has its buttons`).toBeGreaterThanOrEqual(3);
+  for (let i = 0; i < count; i += 1) {
+    const button = buttons.nth(i);
+    const name = `${where}: ${await button.getAttribute('aria-label') ?? await button.textContent()}`;
+    await expect(button, name).toBeInViewport({ ratio: 1 });
+    const box = (await button.boundingBox())!;
+    expect(Math.min(box.width, box.height), `${name} is a full touch target`).toBeGreaterThanOrEqual(43.5);
+  }
+  const row = bar.locator(':scope > div').first();
+  expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), `${where}: the bar's row holds nothing past its sides`).toBeLessThanOrEqual(0);
+  await expectNoSidewaysOverflow(page, where);
+}
+
+test("a 320 px phone's top bar fits: the row, Sleep, Decaid settings and Exit, each a 44 px target", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone-390x844', 'sets its own window');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openApp(page, '#/', 2);
+  const row = machineRow(page);
+  await expect(row.getByRole('button')).toHaveCount(5);
+  for (const screen of ['coach', 'shot', 'history', 'settings'] as const) {
+    await goTo(page, screen);
+    await expectBarFits(page, `the ${screen} tab`);
+  }
+
+  // Steam: Stop in its place, the same size; then back.
+  await row.getByTestId(TID.steamButton).tap();
+  await expect(row.getByTestId(TID.stopButton)).toBeVisible();
+  await expectBarFits(page, 'while steaming');
+  await row.getByTestId(TID.stopButton).tap();
+  await expect(row.getByTestId(TID.stopButton)).toHaveCount(0);
+
+  // Asleep: Wake alone, in Sleep's place.
+  const sleepWake = row.getByTestId(TID.sleepWakeButton);
+  await expect(sleepWake).toBeEnabled();
+  await sleepWake.tap();
+  await expect(sleepWake).toHaveAccessibleName('Wake');
+  await expectBarFits(page, 'asleep');
+});

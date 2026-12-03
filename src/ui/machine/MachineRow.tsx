@@ -252,11 +252,13 @@ function useKeepsFocus(runView: string | null, asleep: boolean) {
 export interface MachineRowProps {
   /** Icons only, for a phone's top bar; otherwise each icon over its label. */
   icons?: boolean;
+  /** A 320 px phone's bar: no gaps between the buttons, and Sleep closer to them (layout.ts). */
+  tight?: boolean;
   /** The shot's or the drink's view on screen, over the coach; null for none. */
   view?: string | null;
 }
 
-export function MachineRow({ icons = false, view = null }: MachineRowProps) {
+export function MachineRow({ icons = false, tight = false, view = null }: MachineRowProps) {
   const { model, state, pending, start, stop, sleepWake } = useMachineCommands();
   const reasonId = useId();
   const asleep = state === 'sleeping';
@@ -271,7 +273,7 @@ export function MachineRow({ icons = false, view = null }: MachineRowProps) {
 
   // Its own place at the row's end, set apart from the starts, so a finger reaching for Hot water never finds it.
   const sleepWakeButton = (
-    <Box key="sleep-wake" component="span" sx={{ display: 'flex', flex: 'none', ml: icons ? 0.75 : 1 }}>
+    <Box key="sleep-wake" component="span" sx={{ display: 'flex', flex: 'none', ml: tight ? 0.5 : icons ? 0.75 : 1 }}>
       <RowButton
         icons={icons}
         label={sleepWakeLabel}
@@ -351,7 +353,7 @@ export function MachineRow({ icons = false, view = null }: MachineRowProps) {
         flex: 'none',
         display: 'flex',
         alignItems: 'center',
-        gap: '2px',
+        gap: tight ? 0 : '2px',
         // The theme's ring, for the row as for the buttons in it.
         outline: 'none',
         borderRadius: `${theme.shape.borderRadius}px`,

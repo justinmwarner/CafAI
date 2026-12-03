@@ -86,6 +86,10 @@ workflow checks against it. Settings > About shows the version you run.
   "Ready in about 3 min" under it, "Sleeping", "Pulling a shot", in words
   you can read from a step back, on every screen; on an upright phone, on a
   line of its own under the buttons.
+- **The top bar fits a 320 px phone.** On the narrowest phones Exit ran off
+  the screen's edge. There the bar now closes up: the cup goes, the edges
+  and gaps narrow, and Decaid settings and Exit are the size of the
+  machine's buttons, each still a full finger's width.
 
 ### The coach's chat
 

@@ -43,7 +43,11 @@ export function layoutFor(width: number, height: number): Layout {
  * - Phone on its side: the row's labels from 600 px (844 px has room to
  *   spare); the wordmark's word gives way by itself (AppShell's Brand).
  * - Upright phone: the row's labels from 440 px, which no common phone is, so
- *   icons; the state has a line of its own. From 360 px everything fits.
+ *   icons; the state has a line of its own. From 360 px everything fits;
+ *   under it (a 320 px phone) the bar closes up (`tight`): its edges and the
+ *   row's gaps narrow, the cup goes, and Decaid settings and Exit are 44 px
+ *   like the row's buttons, so nothing scrolls sideways and no target is
+ *   smaller than 44 px.
  *
  * Where a control shows its icon alone it still has its name, for a screen
  * reader and in a tooltip on hover and keyboard focus.
@@ -59,17 +63,20 @@ export interface TopBarFit {
   exitWords: boolean;
   /** The machine's state goes on a line of its own under the bar, not beside the row. */
   stateBelow: boolean;
+  /** An upright phone under 360 px: the bar's edges, gaps and icon buttons close up, and the brand goes. */
+  tight: boolean;
 }
 
 export const NAV_WORDS_FROM = 1140;
 export const TABLET_ROW_WORDS_FROM = 960;
 export const RAIL_ROW_WORDS_FROM = 600;
 export const UPRIGHT_ROW_WORDS_FROM = 440;
+export const UPRIGHT_TIGHT_UNDER = 360;
 
 export function topBarFit({ mode, nav, width }: Pick<Layout, 'mode' | 'nav' | 'width'>): TopBarFit {
   if (mode === 'tablet') {
     const wide = width >= TABLET_ROW_WORDS_FROM;
-    return { navWords: width >= NAV_WORDS_FROM, rowWords: wide, brandWord: wide, exitWords: wide, stateBelow: false };
+    return { navWords: width >= NAV_WORDS_FROM, rowWords: wide, brandWord: wide, exitWords: wide, stateBelow: false, tight: false };
   }
   const rail = nav === 'rail';
   return {
@@ -78,6 +85,7 @@ export function topBarFit({ mode, nav, width }: Pick<Layout, 'mode' | 'nav' | 'w
     brandWord: true,
     exitWords: false,
     stateBelow: !rail,
+    tight: !rail && width < UPRIGHT_TIGHT_UNDER,
   };
 }
 
