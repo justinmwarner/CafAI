@@ -5935,3 +5935,67 @@ From an exploratory QA run on 0.1.7.
     longer is one, so a change is said once.
   - No colour of its own: the words are the state, and the accent stays for
     actions.
+
+### QA leftovers: the machine lost mid-shot, a rotation, and Escape (2026-12-03)
+
+- **D-QLS-1. A machine lost mid-run keeps the live view still.** D291 left
+  a disconnected machine's alert in the flow, as the run was no longer known
+  to be on: so the timer, the readouts and the graph went down 49 px at the
+  very moment the barista needs to see what happened. Now a hold that was on
+  as the machine dropped stays on, with the view, until the machine is back
+  (connected and at rest it ends the hold, running it keeps it as any run
+  does) or the view closes (the barista leaves it, or the coach comes back
+  with the shot's outcome).
+  - Decaid's report ("The machine disconnected.") and then "Not connected"
+    with Connect DE1 lie over the view's heading row, which has no
+    controls, as any problem that shows mid-run does (D291); Connect DE1 is
+    in the strip on top, so it can be tapped.
+  - Turned down: ending the hold when the Shot view's own record ends the
+    shot. A machine gone says nothing about whether water still flows, and
+    the view would then jump once more, a few seconds later, for nothing.
+  - A machine already away before the run, or away with no live view, is in
+    the flow as before.
+
+- **D-QLS-2. The held room follows a new width.** The strip's place kept
+  the height it was measured at as the run began, so a phone turned mid-run
+  kept one line's room for a strip now three lines tall (lying over the
+  timer) or three lines' room for one line (a gap). On a new width, while
+  held, the room takes the strip's new height, if the strip is still the
+  one the room was kept for (`Problem.kind`, whatever its words). A height
+  change alone (a keyboard, the browser's bars) wraps nothing and changes
+  nothing.
+  - Any other strip there by then (one shown mid-run, over the view) or
+    none (the problem over) leaves the room as it was: there is nothing to
+    measure the first strip's new height with, and taking another strip's
+    would push the view down for a problem D291 lays over it. A room of none
+    stays none.
+  - The view moves with the room, once, as part of the relayout the turn
+    makes anyway; it never moves for the strip after that.
+
+- **D-QLS-3. Escape is Stop while the machine runs, when nothing else
+  takes it.** A keyboard had to Tab to Stop (one Tab at best, D293), and
+  Escape is the key people reach for to cancel. It sends the same Stop as
+  the top bar (`STOP_FAILURE`, never held behind another command), for any
+  run Stop would stop, from any screen, so a barista on History stops a
+  steam as well as one watching a shot.
+  - Last in line: a bubble-phase listener on the window, so whatever closes
+    on Escape has had it first. MUI's Modal (dialogs, menus, popovers,
+    selects' lists) and x-chat's message list (Escape from a message's
+    controls back to the message) stop its propagation; anything that
+    prevents its default has handled it.
+  - And not while anything it could be meant for is open: a dialog, a menu,
+    an alert dialog, a tooltip (WCAG 1.4.13: Escape dismisses one), any MUI
+    modal or popper (a picker), or the focused control's own expanded part
+    (`aria-expanded`). Escape closes that; the next Escape stops. A tooltip
+    hovered over the icon-only Stop costs one Escape more, which was judged
+    better than an Escape that both closes the tooltip and stops the shot.
+  - Never from a text field or a select (`isTextEntry`): their Escape is
+    theirs whether they use it or not (the composer's draft, a phone's
+    keyboard, the TDS field, Settings' search), and the barista typing
+    during a shot did not mean to stop it.
+  - A held key's repeat, a key with a modifier and an IME composition send
+    nothing.
+  - Turned down: Escape only on the Shot and drinks' views (a run started
+    elsewhere is just as much the barista's to stop, and the top bar's Stop
+    is on every screen), and Escape as a shortcut shown on the Stop button
+    (nothing on the bar has room for it; DESIGN.md names it).

@@ -28,6 +28,16 @@ workflow checks against it. Settings > About shows the version you run.
   "Scale lost" at once ("No scale" in a shot that never had one), and nothing
   moves the graph while the machine runs: the line with Connect scale comes
   once the run is over. While Connect scale waits, that line says why.
+- **A machine lost during a shot leaves the shot where it is.** Its alert
+  shows over the view's heading instead of pushing the timer and the graph
+  down, until the machine is back or you leave the view.
+- **Turning the tablet or phone during a shot keeps the alert's room
+  right.** The room kept for a strip under the top bar now fits its new
+  lines, so it neither covers the timer nor leaves a gap.
+- **Escape stops what the machine is running.** From any screen, as Stop
+  does, unless the Escape is for something else: it closes a dialog, a menu
+  or a tooltip first, and is never taken from a text field such as the
+  chat's.
 - **The keyboard keeps its place on the machine's buttons.** Enter on
   Espresso, Steam, Flush or Hot water leaves you on Stop, and Sleep on Wake;
   before, every one of them left you nowhere on the page. Holding a key down
