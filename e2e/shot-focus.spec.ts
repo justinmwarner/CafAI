@@ -222,6 +222,52 @@ test.describe('the live view holds still', () => {
     ).toBe(true);
     await expect(machineRow(page).getByTestId(TID.stopButton)).toBeEnabled();
   });
+
+  test('a machine that drops mid-shot: its alert shows over the view, which does not move (D-QLS-1)', async ({ page }) => {
+    const y = await startShot(page);
+    await page.evaluate(() => (window as CafaiMockWindow).__CAFAI_MOCK__!.state.setMachineConnected(false));
+    const alert = page.getByTestId(TID.machineAlerts);
+    await expect(alert).toContainText('The machine disconnected.');
+    // Past the second "Not connected" waits for, should the report be closed.
+    const until = Date.now() + 2000;
+    while (Date.now() < until) {
+      expect(await top(heading(page))).toBe(y);
+      await page.waitForTimeout(250);
+    }
+    expect(
+      await alert.evaluate((strip) => {
+        const { left, top: at, width, height } = strip.getBoundingClientRect();
+        return strip.contains(document.elementFromPoint(left + width / 2, at + height / 2));
+      }),
+    ).toBe(true);
+    // Closed, what to do about it takes its place, over the view still.
+    await alert.getByRole('button', { name: 'Close' }).click();
+    await expect(alert).toContainText('Not connected.');
+    expect(await top(heading(page))).toBe(y);
+  });
+
+  test('turned mid-run, the room held for the strip fits its new lines, and the view sits right under it (D-QLS-2)', async ({ page }) => {
+    await openApp(page, '#/shot', 1);
+    const alert = page.getByTestId(TID.machineAlerts);
+    await setScale(page, false);
+    await expect(alert.getByTestId(TID.connectScale)).toBeEnabled();
+    await pullShot(page);
+    await expect(alert).toContainText('Connect scale waits until the machine is done.');
+    await expect(weight(page)).toContainText('No scale', { timeout: 20_000 });
+    /** From the strip's bottom to the view's top: nothing between them, and no overlap. */
+    const gap = async () => {
+      const strip = (await alert.boundingBox())!;
+      return Math.round((await shotScreen(page).boundingBox())!.y - (strip.y + strip.height));
+    };
+    const before = await gap();
+    const stripBefore = Math.round((await alert.boundingBox())!.height);
+    const { width, height } = page.viewportSize()!;
+    await page.setViewportSize({ width: height, height: width });
+    await expect(machineRow(page).getByTestId(TID.stopButton)).toBeVisible();
+    await expect.poll(gap).toBe(before);
+    test.info().annotations.push({ type: 'strip', description: `${stripBefore} px, then ${Math.round((await alert.boundingBox())!.height)} px` });
+    await expect(alert).toContainText('Connect scale waits until the machine is done.');
+  });
 });
 
 /**
@@ -367,5 +413,42 @@ test.describe('the machine from a keyboard', () => {
     await pullShotOnMachine(page);
     await expect(machineRow(page).getByTestId(TID.stopButton)).toBeVisible();
     await expect(composer).toBeFocused();
+  });
+});
+
+/**
+ * Escape is Stop while the machine runs (D-QLS-3), wherever the focus is,
+ * unless something else has a use for it: a text field (the composer), a
+ * dialog, a menu, a tooltip.
+ */
+test.describe('Escape stops the run', () => {
+  const commands = (page: Page) => page.evaluate(() => [...(window as CafaiMockWindow).__CAFAI_MOCK__!.state.machineCommands]);
+
+  test('on the shot screen, with nothing focused', async ({ page }) => {
+    await openApp(page, '#/shot', 1);
+    await pullShotOnMachine(page);
+    const stop = machineRow(page).getByTestId(TID.stopButton);
+    await expect(stop).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await commands(page)).at(-1)).toBe('idle');
+    await expect(stop).toHaveCount(0);
+  });
+
+  test('never from the composer, whose Escape is its own; from anywhere else once it is left', async ({ page }) => {
+    await loadFirstVersion(page);
+    const composer = await composerField(page);
+    await composer.focus();
+    await page.keyboard.type('a bit sour');
+    await pullShotOnMachine(page);
+    const stop = machineRow(page).getByTestId(TID.stopButton);
+    await expect(stop).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    expect(await commands(page)).not.toContain('idle');
+    await expect(stop).toBeVisible();
+    await expect(composer).toHaveValue('a bit sour');
+    await composer.evaluate((field) => (field as HTMLElement).blur());
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await commands(page)).at(-1)).toBe('idle');
   });
 });

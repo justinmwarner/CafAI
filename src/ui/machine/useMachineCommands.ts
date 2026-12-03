@@ -33,6 +33,9 @@ export interface MachineCommands {
   dismiss(): void;
 }
 
+/** What a failed Stop says, from the top bar's button or Escape (useEscapeToStop.ts). */
+export const STOP_FAILURE = "Couldn't stop the machine.";
+
 const START_FAILURES: Record<StartCommand, string> = {
   espresso: "Couldn't start the shot.",
   steam: "Couldn't start steam.",
@@ -139,7 +142,7 @@ export function useMachineCommands(): MachineCommandsView {
     pending,
     error,
     start: (command) => void store.send(command, START_FAILURES[command]),
-    stop: () => void store.send('idle', "Couldn't stop the machine."),
+    stop: () => void store.send('idle', STOP_FAILURE),
     sleepWake: () =>
       void store.send(model.sleepWake.command, wake ? "Couldn't wake the machine." : "Couldn't put the machine to sleep."),
     tare: () => void store.send('tare', "Couldn't tare the scale."),

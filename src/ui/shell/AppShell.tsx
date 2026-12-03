@@ -58,6 +58,7 @@ import { MachineRow } from '../machine/MachineRow.tsx';
 import { shotTraceFor } from '../machine/shotTrace.ts';
 import { useShotViewComparison } from '../compare/useComparison.ts';
 import { ShotView } from '../machine/ShotView.tsx';
+import { useEscapeToStop } from '../machine/useEscapeToStop.ts';
 import { useScaleRevive } from '../machine/useScaleRevive.ts';
 import { dismissEngineWarning, engineWarning, isEngineWarningDismissed, readEngineCheck } from '../platform/engineCheck.ts';
 import { watchSafeArea } from '../platform/safeArea.ts';
@@ -665,6 +666,8 @@ function Shell({ route, onNavigate, children }: AppShellProps) {
   const { heartbeat, host, telemetry } = useServices();
   useHeartbeatOnInteraction(heartbeat);
   useScaleRevive();
+  // Escape is Stop while the machine runs, when nothing open takes it first (D-QLS-3).
+  useEscapeToStop();
   useTimeToReadyChannel();
   // Before paint, so the first frame already respects the insets.
   useLayoutEffect(() => watchSafeArea(window), []);
