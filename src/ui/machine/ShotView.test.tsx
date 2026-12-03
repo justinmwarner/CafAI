@@ -190,13 +190,15 @@ describe('ShotView: Next step (6.7)', () => {
     renderShot(services);
     act(() => nextStep()!.click());
     act(() => nextStep()!.click());
-    expect(nextStep()).toBeDisabled();
+    // Its own skip holds it softly, so the keyboard stays on it (D-QLF-2).
+    expect(nextStep()).toHaveAttribute('aria-disabled', 'true');
     expect(stateCalls(services)).toEqual(['skipStep']);
     await act(async () => release());
     // Answered, but held until the machine shows its next step.
-    expect(nextStep()).toBeDisabled();
+    expect(nextStep()).toHaveAttribute('aria-disabled', 'true');
     act(() => services.telemetry.setState(atStep(1, 'espresso', 'pouring')));
     expect(nextStep()).toBeEnabled();
+    expect(nextStep()).not.toHaveAttribute('aria-disabled');
 
     // Another button's command in flight holds it too.
     services.decaid.tareScale = () => new Promise<void>(() => {});
@@ -225,17 +227,17 @@ describe('ShotView: Next step (6.7)', () => {
       act(() => nextStep()!.click());
       await act(async () => {});
       expect(stateCalls(services)).toEqual(['skipStep']);
-      expect(nextStep()).toBeDisabled();
+      expect(nextStep()).toHaveAttribute('aria-disabled', 'true');
       act(() => services.telemetry.setState(atStep(2)));
-      expect(nextStep(), 'the step it skipped to').toBeEnabled();
+      expect(nextStep(), 'the step it skipped to').not.toHaveAttribute('aria-disabled');
 
       // A skip the machine never shows lets go after 1.5 s.
       act(() => nextStep()!.click());
       await act(async () => {});
       act(() => void vi.advanceTimersByTime(1499));
-      expect(nextStep()).toBeDisabled();
+      expect(nextStep()).toHaveAttribute('aria-disabled', 'true');
       act(() => void vi.advanceTimersByTime(1));
-      expect(nextStep()).toBeEnabled();
+      expect(nextStep()).not.toHaveAttribute('aria-disabled');
       expect(stateCalls(services)).toEqual(['skipStep', 'skipStep']);
     } finally {
       vi.useRealTimers();

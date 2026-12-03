@@ -5999,3 +5999,58 @@ From an exploratory QA run on 0.1.7.
     elsewhere is just as much the barista's to stop, and the top bar's Stop
     is on every screen), and Escape as a shortcut shown on the Stop button
     (nothing on the bar has room for it; DESIGN.md names it).
+
+### The keyboard's place, the QA run's leftovers (2026-12-03)
+
+- **D-QLF-1. The machine row's second after a run is a soft hold.** After
+  a stop the row had the focus (D292), but every button in it was disabled
+  for that second, so a Tab within it went past the row to Decaid settings,
+  a link that leaves the app (D292 had left it so). The same after a shot
+  that ended by itself under Stop. Now the hold after a run or a wake, and
+  Sleep's and Wake's after a run or a turn, is `held` in `CommandButton.tsx`:
+  `aria-disabled`, MUI's disabled colour, no ripple, a press does nothing,
+  and the button stays a Tab stop. So the next Tab is the first start, held
+  until the second is over.
+  - Disabled for any other reason (a run, a machine asleep or away, Decaid
+    out of reach, another command in flight) is still `disabled`: during a
+    run Tab from the row must be Stop (D293).
+  - The row still takes the focus when Stop turns back into a start, held
+    softly now (`data-held`), as a key on that start after the hold would
+    pull a shot. A start reached by Tab while held keeps the focus, through
+    the hold and after it: the barista chose it.
+  - Stop itself already kept the keyboard's place in every flow tried
+    (Enter or Space, a shot, a drink, a group-head machine, the app going
+    back to the coach): what was lost after a stop was this second.
+
+- **D-QLF-2. Next step and the alert's buttons are held softly, and hand the
+  focus on when they go.** Next step, Connect DE1, Connect scale and Let
+  Decaid stop shots used MUI's `loading`, which disables, so a press from a
+  keyboard dropped the focus to the page.
+  - They are `CommandButton`s now: their own command in flight (and Next
+    step's wait for the machine's next step) holds them with `aria-disabled`
+    and the spinner, so the focus stays, and a key held down sends once.
+    The other Connect, while one looks, is held softly too.
+  - One that goes with the keyboard on it, or is disabled under it, hands
+    the focus on (`src/ui/a11y/focusFallback.ts`): Next step to the machine
+    row, so Tab is Stop (D293); the alert's buttons to the row above the
+    strip. Not to the scale's Connect once the DE1 is back: its strip comes
+    3 s later, if at all. Only in a keyboard session, and only when the
+    focus is really lost, as D298's watcher in the chat. One watcher for the page,
+    started as such a control takes the focus and let go when the focus
+    moves elsewhere, rather than one per control: what removes the control
+    is often its parent (the alert strip, the Shot view's row), which would
+    take a per-control watcher with it.
+  - Connect scale held while the machine runs stays disabled: the strip
+    says why, and a key on it would do nothing for a long while.
+
+- **D-QLF-3. The API key's field keeps the keyboard while a key is saved or
+  forgotten.** Enter in the field disabled it, and the focus went to the
+  page; so did Save key, Forget key (the dialog gave the focus back to a
+  disabled button) and the Keep my API key in Decaid switch.
+  - From a keyboard, while the save or the Forget is under way the field is
+    read-only rather than disabled, Forget key and the switch are held
+    softly, and Save key, which stays off with the field emptied, and Forget
+    key, which goes with the key, hand the focus to the field. So Enter in
+    the field leaves the focus in it, now "Replace the key".
+  - After a tap everything is disabled while it works, as before: a phone's
+    keyboard then goes away, and nothing draws a ring.

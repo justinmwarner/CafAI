@@ -19,7 +19,9 @@
  * into the row of starts, Sleep into Wake and Wake into Sleep: so for a
  * moment after a run ends or the machine wakes the starts are held, and for a
  * moment after a run ends or the machine falls asleep or wakes so is Sleep or
- * Wake, and a second tap meant for the first does nothing.
+ * Wake, and a second tap meant for the first does nothing. Held softly
+ * (CommandButton.tsx's `held`): each stays a Tab stop, so a Tab in that
+ * moment goes into the row and not past it to Decaid settings.
  *
  * From a keyboard the focus stays on the button pressed, through its command
  * and onto Stop (CommandButton.tsx). When the row takes the focused button
@@ -185,20 +187,29 @@ const visuallyHidden = {
   whiteSpace: 'nowrap',
 } as const;
 
+/** The machine row on the page, for a control elsewhere that hands it the focus as it goes (`a11y/focusFallback.ts`). */
+export function machineRowElement(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[data-testid="${TID.machineRow}"]`);
+}
+
 /**
  * The row, with the focus, when a key was on one of its buttons and the row
- * has taken that button away or disabled it, which would leave the focus on
- * the page's body; and when the view of a run (`runView`) comes up with the
- * focus on nothing. And when Sleep turns into Wake or back under the focus,
- * at once: whether the button is still held for its own command then, or
- * held for the second after the turn, or neither, depends on how fast
- * Decaid answers, and the focus must not. Only for a keyboard: a finger's
+ * has taken that button away, disabled it or held it (a start back from
+ * Stop: a key on it after the hold would pull a shot), which would leave the
+ * focus on the page's body or on a button nobody chose; and when the view
+ * of a run (`runView`) comes up with the focus on nothing. And when Sleep
+ * turns into Wake or back under the focus, at once: whether the button is
+ * still held for its own command then, or held for the second after the
+ * turn, or neither, depends on how fast Decaid answers, and the focus must
+ * not. Only for a keyboard: a finger's
  * focus goes as it always has.
  */
 function useKeepsFocus(runView: string | null, asleep: boolean) {
   const row = useRef<HTMLDivElement>(null);
-  const focused = useRef<Element | null>(null);
-  const usable = (element: Element) => element.isConnected && !(element as Partial<HTMLButtonElement>).disabled;
+  /** The button a key is on, and whether it was usable when last seen: one reached while held is left there. */
+  const focused = useRef<{ element: Element; wasUsable: boolean } | null>(null);
+  const usable = (element: Element) =>
+    element.isConnected && !(element as Partial<HTMLButtonElement>).disabled && !(element as Partial<HTMLElement>).dataset?.held;
   const wasAsleep = useRef(asleep);
   useLayoutEffect(() => {
     if (wasAsleep.current === asleep) return;
@@ -212,9 +223,14 @@ function useKeepsFocus(runView: string | null, asleep: boolean) {
   // Before paint, and before the browser has noticed that the button cannot hold the focus.
   useLayoutEffect(() => {
     const last = focused.current;
-    if (last === null || usable(last)) return;
+    if (last === null) return;
+    if (usable(last.element)) {
+      last.wasUsable = true;
+      return;
+    }
+    if (!last.wasUsable) return;
     focused.current = null;
-    if (isKeyboardSession() && isFocusLost()) row.current?.focus({ preventScroll: true });
+    if (isKeyboardSession() && (isFocusLost() || document.activeElement === last.element)) row.current?.focus({ preventScroll: true });
   });
   // Whichever comes first, the run or its view: the app switches to it a moment after the machine starts.
   useEffect(() => {
@@ -224,7 +240,7 @@ function useKeepsFocus(runView: string | null, asleep: boolean) {
     ref: row,
     tabIndex: -1,
     onFocus: (event: FocusEvent) => {
-      focused.current = event.target;
+      focused.current = { element: event.target, wasUsable: usable(event.target) };
     },
     // The barista moved on; a button that lost the focus by being disabled or removed is the row's to see to.
     onBlur: (event: FocusEvent) => {
@@ -262,7 +278,8 @@ export function MachineRow({ icons = false, view = null }: MachineRowProps) {
         icon={sleepWakeLabel === 'Wake' ? <WbSunnyRounded /> : <BedtimeRounded />}
         testId={TID.sleepWakeButton}
         color="inherit"
-        disabled={!model.sleepWake.enabled || sleepHeldAfterRun || sleepHeldAfterTurn}
+        disabled={!model.sleepWake.enabled}
+        held={sleepHeldAfterRun || sleepHeldAfterTurn}
         busy={busy}
         pending={pending === model.sleepWake.command}
         onClick={sleepWake}
@@ -311,7 +328,8 @@ export function MachineRow({ icons = false, view = null }: MachineRowProps) {
           icon={spec.icon}
           testId={spec.testId}
           color="inherit"
-          disabled={!model.startsEnabled || held}
+          disabled={!model.startsEnabled}
+          held={held}
           busy={busy}
           // Back from Stop, a start whose request is still out is held like the rest.
           pending={pending === spec.command && !held}

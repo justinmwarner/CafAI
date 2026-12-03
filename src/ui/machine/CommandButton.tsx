@@ -6,6 +6,10 @@
  * takes its place (Stop in the start's, Wake in Sleep's) is this very button,
  * changed, so the focus stays where the press was.
  *
+ * Held for a moment after a run or a wake (`held`), a start is held softly
+ * too, without the spinner: it stays a Tab stop, so a Tab in that moment goes
+ * into the row rather than past it, and a press on it does nothing.
+ *
  * As it can change under the focus, one press of a key is one command: the
  * auto-repeat of an Enter held down sends nothing, nor does a Space let go on
  * another action than it was pressed on. So the key that starts a run never
@@ -23,10 +27,12 @@ export interface CommandButtonProps extends Omit<ButtonProps, 'children' | 'load
   busy: boolean;
   /** That command is this button's: it shows the spinner. */
   pending: boolean;
+  /** Held for a moment, softly: looks disabled and does nothing, but keeps its place in the Tab order. */
+  held?: boolean;
   children: ReactNode;
 }
 
-export function CommandButton({ actionName, busy, pending, disabled = false, id, onClick, sx, children, ...props }: CommandButtonProps) {
+export function CommandButton({ actionName, busy, pending, held = false, disabled = false, id, onClick, sx, children, ...props }: CommandButtonProps) {
   /** The command in flight is this button's, or was as it went: Sleep's, while the button already says Wake. */
   const [ownCommand, setOwnCommand] = useState(false);
   const soft = busy && (pending || ownCommand);
@@ -34,14 +40,17 @@ export function CommandButton({ actionName, busy, pending, disabled = false, id,
   const ownId = useId();
   /** The action Space went down on. */
   const spaceOn = useRef<string | null>(null);
+  const resting = held && !soft && !disabled;
   return (
     <Button
       {...props}
       id={soft ? (id ?? ownId) : id}
       disabled={disabled && !soft}
-      aria-disabled={soft || undefined}
+      aria-disabled={soft || resting || undefined}
+      data-held={resting || undefined}
+      disableRipple={resting || undefined}
       onClick={(event) => {
-        if (!soft) onClick?.(event);
+        if (!soft && !resting) onClick?.(event);
       }}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key === 'Enter' && event.repeat) event.preventDefault();
@@ -52,7 +61,12 @@ export function CommandButton({ actionName, busy, pending, disabled = false, id,
         if (spaceOn.current !== null && spaceOn.current !== actionName) event.preventDefault();
         spaceOn.current = null;
       }}
-      sx={[...(Array.isArray(sx) ? sx : [sx]), soft && { '&, &:hover': { color: 'transparent' } }]}
+      sx={[
+        ...(Array.isArray(sx) ? sx : [sx]),
+        soft && { '&, &:hover': { color: 'transparent' } },
+        // MUI's own disabled look.
+        resting && { '&, &:hover': { color: 'action.disabled', backgroundColor: 'transparent', cursor: 'default' } },
+      ]}
     >
       {children}
       {soft ? (

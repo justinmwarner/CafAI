@@ -40,16 +40,18 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Alert, { type AlertColor } from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import { AT_REST_STATES, isStoppableMachineState } from '../../api/machineStates.ts';
 import type { ConnectionError } from '../../api/types.ts';
 import { useTelemetry } from '../../app/services.tsx';
+import { focusFallbackProps } from '../a11y/focusFallback.ts';
 import { TID } from '../testIds.ts';
+import { CommandButton } from './CommandButton.tsx';
 import { useDeviceConnect, type DeviceConnectView } from './deviceConnect.ts';
 import { isWaterLow } from './format.ts';
 import { useGatewayMode, type GatewayMode } from './useGatewayMode.ts';
+import { machineRowElement } from './MachineRow.tsx';
 import { useCommandError } from './useMachineCommands.ts';
 
 /** A machine that drops and comes straight back (a Bluetooth reconnect) was never away. */
@@ -163,33 +165,44 @@ interface ConnectButtonsProps {
   holdReasonId?: string;
 }
 
-/** Connect for whatever is missing; one at a time, the one looking with its spinner. */
+/**
+ * Connect for whatever is missing; one at a time, the one looking with its
+ * spinner. Held softly, the one looking and the other alike, so the keyboard
+ * stays on either (CommandButton.tsx); the scale's waits for the machine's
+ * run disabled, with the strip saying why. One that goes with its strip
+ * (its device is back) hands the keyboard to the machine row above it.
+ */
 function ConnectButtons({ connect, machine, scale, holdScale, holdReasonId }: ConnectButtonsProps) {
   const busy = connect.pending !== null;
   return (
-    <Box sx={{ display: 'flex', gap: 0.5 }}>
+    <Box sx={{ display: 'flex', gap: 0.5 }} {...focusFallbackProps(machineRowElement)}>
       {machine && (
-        <Button
+        <CommandButton
+          actionName="Connect DE1"
           data-testid={TID.connectMachine}
           color="inherit"
-          disabled={busy}
-          loading={connect.pending === 'machine'}
+          busy={busy}
+          pending={connect.pending === 'machine'}
+          held={busy}
           onClick={() => connect.connect('machine')}
         >
           Connect DE1
-        </Button>
+        </CommandButton>
       )}
       {scale && (
-        <Button
+        <CommandButton
+          actionName="Connect scale"
           data-testid={TID.connectScale}
           color="inherit"
-          disabled={busy || holdScale}
+          busy={busy}
+          pending={connect.pending === 'scale'}
+          held={busy}
+          disabled={holdScale}
           aria-describedby={holdScale ? holdReasonId : undefined}
-          loading={connect.pending === 'scale'}
           onClick={() => connect.connect('scale')}
         >
           Connect scale
-        </Button>
+        </CommandButton>
       )}
     </Box>
   );
@@ -197,9 +210,17 @@ function ConnectButtons({ connect, machine, scale, holdScale, holdReasonId }: Co
 
 function GatewayFix({ gateway }: { gateway: GatewayMode }) {
   return (
-    <Button data-testid={TID.gatewayFix} color="inherit" loading={gateway.fixing} onClick={gateway.fix}>
+    <CommandButton
+      actionName="Let Decaid stop shots"
+      data-testid={TID.gatewayFix}
+      color="inherit"
+      busy={gateway.fixing}
+      pending={gateway.fixing}
+      {...focusFallbackProps(machineRowElement)}
+      onClick={gateway.fix}
+    >
       Let Decaid stop shots
-    </Button>
+    </CommandButton>
   );
 }
 

@@ -421,7 +421,10 @@ describe('MachineAlerts: gateway mode Full (5.1)', () => {
     };
     await renderAlerts(services);
     await userEvent.click(screen.getByTestId(TID.gatewayFix));
-    expect(screen.getByTestId(TID.gatewayFix)).toBeDisabled();
+    // Softly, so a keyboard on it stays (D-QLF-2); a second press does nothing.
+    expect(screen.getByTestId(TID.gatewayFix)).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByTestId(TID.gatewayFix));
+    expect(callsTo(services, 'updateSettings')).toHaveLength(1);
     await act(async () => release());
     expect(screen.queryByTestId(TID.machineAlerts)).not.toBeInTheDocument();
   });
@@ -481,8 +484,10 @@ describe('MachineAlerts: Connect (6.2)', () => {
     await tap(screen.getByTestId(TID.connectMachine));
     expect(callsTo(services, 'connectKind')).toEqual([['machine']]);
     expect(alert()).toHaveTextContent('Looking for your DE1…');
-    expect(screen.getByTestId(TID.connectMachine)).toBeDisabled();
-    expect(screen.getByTestId(TID.connectScale)).toBeDisabled();
+    // Both held softly, so a keyboard on either stays (D-QLF-2).
+    expect(screen.getByTestId(TID.connectMachine)).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId(TID.connectScale)).toHaveAttribute('aria-disabled', 'true');
+    await tap(screen.getByTestId(TID.connectMachine));
     await tap(screen.getByTestId(TID.connectScale));
     expect(callsTo(services, 'connectKind')).toEqual([['machine']]);
 

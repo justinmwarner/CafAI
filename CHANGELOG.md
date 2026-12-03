@@ -18,9 +18,17 @@ workflow checks against it. Settings > About shows the version you run.
 - **Closing the Export dialog goes back to the Export button.** With a
   keyboard or a screen reader, you were sent to the top of the page, from
   Settings and from History.
+- **Saving or forgetting the API key keeps your place.** With a keyboard,
+  Enter in the key's field, Save key and Forget key leave you in the field
+  instead of at the top of the page.
 
 ### The machine and the phone
 
+- **The keyboard keeps its place around the machine.** A Tab in the second
+  after a run goes into the machine row instead of past it to Decaid
+  settings. Next step and the alert's Connect keep the focus while they
+  work, and when they go it moves to the machine row instead of the top of
+  the page.
 - **The phone's current tab is ringed.** It was marked by a faint wash and a
   change of hue only; now its icon's pill has a ring that reads in bright
   light, in every tint, and without colour.

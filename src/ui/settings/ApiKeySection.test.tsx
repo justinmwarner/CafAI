@@ -97,6 +97,57 @@ describe('Settings > Coach > Anthropic API key', () => {
     expect(methods(services)).toEqual(['refresh']);
     expect(screen.queryByTestId(TID.forgetKey)).toBeNull();
   });
+
+  /** A save that waits for `release`, so what the section holds meanwhile shows. */
+  function slowSave(services: FakeServices) {
+    let release: () => void = () => {};
+    const save = services.storage.keyBackup.saveKey;
+    services.storage.keyBackup.saveKey = (key, copy) => new Promise<void>((resolve) => (release = resolve)).then(() => save(key, copy));
+    return () => release();
+  }
+
+  it('from a keyboard, keeps the field usable while a save goes, so Enter in it leaves the focus there (D-QLF-3)', async () => {
+    const services = renderKey({ coach: { hasApiKey: false } });
+    const release = slowSave(services);
+    const user = userEvent.setup();
+    await user.tab();
+    const input = screen.getByTestId(TID.apiKeyInput);
+    expect(input).toHaveFocus();
+    await user.keyboard(`${SECRET}{Enter}`);
+    // Saving: read-only, not disabled, which a browser would take the focus from.
+    expect(input).toBeEnabled();
+    expect(input).toHaveAttribute('readonly');
+    expect(input).toHaveFocus();
+    release();
+    expect(await screen.findByText('Key saved on this device.')).toBeInTheDocument();
+    expect(input).toHaveFocus();
+    expect(input).not.toHaveAttribute('readonly');
+  });
+
+  it('from a keyboard, Save key hands the focus to the field once the field is emptied (D-QLF-3)', async () => {
+    renderKey({ coach: { hasApiKey: false } });
+    const user = userEvent.setup();
+    await user.tab();
+    await user.keyboard(SECRET);
+    // The field, its Show key, then Save key.
+    await user.tab();
+    await user.tab();
+    expect(screen.getByTestId(TID.apiKeySave)).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Key saved on this device.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId(TID.apiKeyInput)).toHaveFocus());
+  });
+
+  it('after a tap, the field is disabled while a save goes, as before', async () => {
+    const services = renderKey({ coach: { hasApiKey: false } });
+    const release = slowSave(services);
+    const user = userEvent.setup();
+    await user.type(screen.getByTestId(TID.apiKeyInput), SECRET);
+    await user.click(screen.getByTestId(TID.apiKeySave));
+    expect(screen.getByTestId(TID.apiKeyInput)).toBeDisabled();
+    release();
+    expect(await screen.findByText('Key saved on this device.')).toBeInTheDocument();
+  });
 });
 
 describe('Settings > Coach > the key in Decaid (5.6, D99)', () => {
