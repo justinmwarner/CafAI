@@ -81,10 +81,13 @@ test('a tap moves no focus and draws no ring; a held Enter does nothing more whe
   await goTo(page, 'coach');
   await page.getByTestId(TID.newBag).click();
   await page.getByTestId(TID.beanTypeDetails).tap();
+  const card = page.getByTestId(TID.bagConfirm);
+  // The thread draws a step after the tap (D317): until the card is in, the focus is still on the button tapped.
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId(TID.beanTypeDetails)).toHaveCount(0);
   await expect.poll(() => focusOf(page)).not.toMatchObject({ testId: null, ring: true });
   expect((await focusOf(page)).where).not.toBe('chat');
 
-  const card = page.getByTestId(TID.bagConfirm);
   await card.getByRole('textbox', { name: 'Name' }).fill('Kiambu AA');
   await card.getByRole('button', { name: 'Confirm' }).tap();
   const pick = page.getByTestId(TID.templatePick('blooming-espresso'));

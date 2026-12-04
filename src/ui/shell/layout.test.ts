@@ -5,21 +5,29 @@ describe('topBarFit', () => {
   const fit = (width: number, height: number) => topBarFit(layoutFor(width, height));
 
   it("keeps the machine row's words wherever they fit, and the state beside it, on a tablet and a phone on its side", () => {
-    expect(fit(1920, 1200)).toEqual({ navWords: true, rowWords: true, brandWord: true, exitWords: true, stateBelow: false });
-    expect(fit(1180, 820)).toEqual({ navWords: true, rowWords: true, brandWord: true, exitWords: true, stateBelow: false });
-    expect(fit(1140, 712)).toEqual({ navWords: true, rowWords: true, brandWord: true, exitWords: true, stateBelow: false });
+    expect(fit(1920, 1200)).toEqual({ navWords: true, rowWords: true, brandWord: true, exitWords: true, stateBelow: false, tight: false });
+    expect(fit(1180, 820)).toEqual({ navWords: true, rowWords: true, brandWord: true, exitWords: true, stateBelow: false, tight: false });
+    expect(fit(1140, 712)).toEqual({ navWords: true, rowWords: true, brandWord: true, exitWords: true, stateBelow: false, tight: false });
     // Decent's smallest tablet: the places give their labels to the state.
-    expect(fit(962, 602)).toEqual({ navWords: false, rowWords: true, brandWord: true, exitWords: true, stateBelow: false });
+    expect(fit(962, 602)).toEqual({ navWords: false, rowWords: true, brandWord: true, exitWords: true, stateBelow: false, tight: false });
     // An iPad upright.
-    expect(fit(820, 1180)).toEqual({ navWords: false, rowWords: false, brandWord: false, exitWords: false, stateBelow: false });
-    expect(fit(844, 390)).toEqual({ navWords: false, rowWords: true, brandWord: true, exitWords: false, stateBelow: false });
+    expect(fit(820, 1180)).toEqual({ navWords: false, rowWords: false, brandWord: false, exitWords: false, stateBelow: false, tight: false });
+    expect(fit(844, 390)).toEqual({ navWords: false, rowWords: true, brandWord: true, exitWords: false, stateBelow: false, tight: false });
     expect(fit(568, 320).rowWords).toBe(false);
   });
 
   it('gives an upright phone icons and a line of its own for the state', () => {
-    expect(fit(390, 844)).toEqual({ navWords: false, rowWords: false, brandWord: true, exitWords: false, stateBelow: true });
+    expect(fit(390, 844)).toEqual({ navWords: false, rowWords: false, brandWord: true, exitWords: false, stateBelow: true, tight: false });
     expect(fit(360, 780).stateBelow).toBe(true);
     expect(fit(600, 960).rowWords).toBe(true);
+  });
+
+  it("closes up an upright phone's bar under 360 px, and only there", () => {
+    expect(fit(320, 640).tight).toBe(true);
+    expect(fit(359, 740).tight).toBe(true);
+    expect(fit(360, 780).tight).toBe(false);
+    // On its side the rail's bar has room.
+    expect(fit(640, 320).tight).toBe(false);
   });
 });
 

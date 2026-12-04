@@ -421,7 +421,10 @@ describe('MachineAlerts: gateway mode Full (5.1)', () => {
     };
     await renderAlerts(services);
     await userEvent.click(screen.getByTestId(TID.gatewayFix));
-    expect(screen.getByTestId(TID.gatewayFix)).toBeDisabled();
+    // Softly, so a keyboard on it stays (D314); a second press does nothing.
+    expect(screen.getByTestId(TID.gatewayFix)).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByTestId(TID.gatewayFix));
+    expect(callsTo(services, 'updateSettings')).toHaveLength(1);
     await act(async () => release());
     expect(screen.queryByTestId(TID.machineAlerts)).not.toBeInTheDocument();
   });
@@ -481,8 +484,10 @@ describe('MachineAlerts: Connect (6.2)', () => {
     await tap(screen.getByTestId(TID.connectMachine));
     expect(callsTo(services, 'connectKind')).toEqual([['machine']]);
     expect(alert()).toHaveTextContent('Looking for your DE1…');
-    expect(screen.getByTestId(TID.connectMachine)).toBeDisabled();
-    expect(screen.getByTestId(TID.connectScale)).toBeDisabled();
+    // Both held softly, so a keyboard on either stays (D314).
+    expect(screen.getByTestId(TID.connectMachine)).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId(TID.connectScale)).toHaveAttribute('aria-disabled', 'true');
+    await tap(screen.getByTestId(TID.connectMachine));
     await tap(screen.getByTestId(TID.connectScale));
     expect(callsTo(services, 'connectKind')).toEqual([['machine']]);
 
@@ -626,12 +631,24 @@ describe('MachineAlerts: the scale gone while the machine is here (6.2)', () => 
   });
 
   describe('over a live view (a shot or a drink on screen while the machine runs it)', () => {
-    // jsdom lays nothing out: the strip is 48 px wherever it is measured.
+    // jsdom lays nothing out: the strip is `stripHeight` wherever it is measured, and every box `width` wide.
+    let stripHeight = 48;
+    let width = 1280;
     beforeEach(() => {
+      stripHeight = 48;
+      width = 1280;
       vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-        return this.querySelector(`[data-testid="${TID.machineAlerts}"]`) ? 48 : 0;
+        return this.querySelector(`[data-testid="${TID.machineAlerts}"]`) ? stripHeight : 0;
       });
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => width);
     });
+    /** The window turned or resized: the strip's words wrap anew, to `height`. */
+    const resize = (to: number, height: number) =>
+      act(() => {
+        width = to;
+        stripHeight = height;
+        window.dispatchEvent(new Event('resize'));
+      });
     afterEach(() => void vi.restoreAllMocks());
 
     async function renderLive(services: FakeServices) {
@@ -691,6 +708,68 @@ describe('MachineAlerts: the scale gone while the machine is here (6.2)', () => 
       expect(slot.style.height).toBe('48px');
       act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
       expect(slot.style.height).toBe('');
+    });
+
+    it('a machine that disconnects mid-run shows its alert over the view, which stays held until the machine is back', async () => {
+      vi.useFakeTimers();
+      const services = createFakeServices({ telemetry: { ...running('espresso'), devices: devicesList({ machine: 'connected', scale: 'connected' }) } });
+      const { slot, strip } = await renderLive(services);
+      expect(slot.style.height).toBe('0px');
+      act(() => services.telemetry.setState({ machineConnected: false, devices: devicesList({ scale: 'connected' }) }));
+      wait(1000);
+      expect(alert()).toHaveTextContent(NOT_CONNECTED);
+      expect(slot.style.height).toBe('0px');
+      expect(getComputedStyle(strip).position).toBe('absolute');
+      // Still held a minute later: nothing tells the view the run is over.
+      wait(60_000);
+      expect(slot.style.height).toBe('0px');
+      // Back and at rest: the run is over, and the strip, if any, is in the flow again.
+      act(() => services.telemetry.setState({ machineConnected: true, machine: IDLE_TELEMETRY.machine, devices: devicesList({ machine: 'connected', scale: 'connected' }) }));
+      expect(slot.style.height).toBe('');
+    });
+
+    it('a machine away with no run on is in the flow, over a live view too', async () => {
+      vi.useFakeTimers();
+      const services = createFakeServices({ telemetry: { ...AWAY } });
+      const { slot } = await renderLive(services);
+      wait(1000);
+      expect(alert()).toHaveTextContent(NOT_CONNECTED);
+      expect(slot.style.height).toBe('');
+    });
+
+    it('the held room follows the strip there as the run began to a new width, and nothing else', async () => {
+      const services = await scaleGoes();
+      cleanup();
+      const { slot } = await renderLive(services);
+      act(() => services.telemetry.setState({ scaleConnected: true }));
+      act(() => services.telemetry.setState({ scaleConnected: false }));
+      wait(3000);
+      act(() => services.telemetry.setState(running('espresso')));
+      expect(slot.style.height).toBe('48px');
+      // Turned upright: the words take two lines more.
+      resize(390, 120);
+      expect(slot.style.height).toBe('120px');
+      // A height change alone (a keyboard, the browser's bars) wraps nothing.
+      act(() => {
+        stripHeight = 200;
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(slot.style.height).toBe('120px');
+      // The problem over, its room stays as it was: the strip that would size it is gone.
+      act(() => services.telemetry.setState({ scaleConnected: true }));
+      resize(1280, 0);
+      expect(slot.style.height).toBe('120px');
+      act(() => services.telemetry.setState({ machine: IDLE_TELEMETRY.machine }));
+      expect(slot.style.height).toBe('');
+    });
+
+    it('no room held as the run began stays none at a new width, under a problem shown meanwhile', async () => {
+      const services = createFakeServices({ telemetry: running('espresso') });
+      const { slot } = await renderLive(services);
+      act(() => services.telemetry.setState({ unreachable: true }));
+      resize(390, 96);
+      expect(alert()).toHaveTextContent("Can't reach Decaid.");
+      expect(slot.style.height).toBe('0px');
     });
   });
 

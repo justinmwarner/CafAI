@@ -23,6 +23,15 @@ async function renderRow(services: FakeServices = createFakeServices(), icons = 
 }
 
 const row = () => screen.getByTestId(TID.machineRow);
+/** Held for the moment after a run or a turn: softly, so still a Tab stop (D313), and a press does nothing. */
+function expectHeld(button: HTMLElement, message?: string) {
+  expect(button, message).toBeEnabled();
+  expect(button, message).toHaveAttribute('aria-disabled', 'true');
+}
+function expectLive(button: HTMLElement, message?: string) {
+  expect(button, message).toBeEnabled();
+  expect(button, message).not.toHaveAttribute('aria-disabled');
+}
 const labels = () => within(row()).queryAllByRole('button').map((b) => b.textContent);
 const stateCalls = (services: FakeServices) =>
   services.decaid.calls.filter((call) => call.method === 'setMachineState').map((call) => call.args[0]);
@@ -157,11 +166,13 @@ describe('MachineRow', () => {
     const { services } = await renderRow(createFakeServices({ telemetry: withState('espresso') }));
     act(() => services.telemetry.setState(withState('idle', 'idle')));
     expect(labels()).toEqual(['Espresso', 'Steam', 'Flush', 'Hot water', 'Sleep']);
-    for (const id of START_IDS) expect(screen.getByTestId(id)).toBeDisabled();
+    for (const id of START_IDS) expectHeld(screen.getByTestId(id), id);
+    act(() => screen.getByTestId(TID.espressoButton).click());
     act(() => vi.advanceTimersByTime(STARTS_HOLD_MS - 1));
-    expect(screen.getByTestId(TID.espressoButton)).toBeDisabled();
+    expectHeld(screen.getByTestId(TID.espressoButton));
     act(() => vi.advanceTimersByTime(1));
-    for (const id of START_IDS) expect(screen.getByTestId(id)).toBeEnabled();
+    for (const id of START_IDS) expectLive(screen.getByTestId(id), id);
+    expect(stateCalls(services)).toEqual([]);
   });
 
   it('shows Wake alone while the machine sleeps', async () => {
@@ -175,9 +186,9 @@ describe('MachineRow', () => {
     vi.useFakeTimers();
     const { services } = await renderRow(createFakeServices({ telemetry: withState('sleeping', 'idle') }));
     act(() => services.telemetry.setState(withState('idle', 'idle')));
-    expect(screen.getByTestId(TID.espressoButton)).toBeDisabled();
+    expectHeld(screen.getByTestId(TID.espressoButton));
     act(() => vi.advanceTimersByTime(STARTS_HOLD_MS));
-    expect(screen.getByTestId(TID.espressoButton)).toBeEnabled();
+    expectLive(screen.getByTestId(TID.espressoButton));
   });
 
   it('holds every start while the machine is not connected, and says why to a screen reader', async () => {
@@ -347,12 +358,12 @@ describe('MachineRow: Sleep and Wake', () => {
     await act(async () => {});
     act(() => services.telemetry.setState(withState('sleeping', 'idle')));
     expect(sleepWake()).toHaveAccessibleName('Wake');
-    expect(sleepWake()).toBeDisabled();
+    expectHeld(sleepWake());
     act(() => sleepWake().click());
     act(() => vi.advanceTimersByTime(STARTS_HOLD_MS - 1));
-    expect(sleepWake()).toBeDisabled();
+    expectHeld(sleepWake());
     act(() => vi.advanceTimersByTime(1));
-    expect(sleepWake()).toBeEnabled();
+    expectLive(sleepWake());
     expect(stateCalls(services)).toEqual(['sleeping']);
 
     // And Sleep after a wake.
@@ -360,9 +371,9 @@ describe('MachineRow: Sleep and Wake', () => {
     await act(async () => {});
     act(() => services.telemetry.setState(withState('idle', 'idle')));
     expect(sleepWake()).toHaveAccessibleName('Sleep');
-    expect(sleepWake()).toBeDisabled();
+    expectHeld(sleepWake());
     act(() => vi.advanceTimersByTime(STARTS_HOLD_MS));
-    expect(sleepWake()).toBeEnabled();
+    expectLive(sleepWake());
     expect(stateCalls(services)).toEqual(['sleeping', 'idle']);
   });
 
@@ -379,9 +390,9 @@ describe('MachineRow: Sleep and Wake', () => {
     const { services } = await renderRow(createFakeServices({ telemetry: withState('espresso') }));
     expect(sleepWake()).toBeDisabled();
     act(() => services.telemetry.setState(withState('idle', 'idle')));
-    expect(sleepWake()).toBeDisabled();
+    expectHeld(sleepWake());
     act(() => vi.advanceTimersByTime(STARTS_HOLD_MS));
-    expect(sleepWake()).toBeEnabled();
+    expectLive(sleepWake());
   });
 
   it('holds Sleep during a firmware upgrade, a calibration or a self test, which nothing may interrupt', async () => {
@@ -650,6 +661,24 @@ describe('MachineRow from a keyboard', () => {
     expect(row()).toHaveFocus();
     await answer();
     expect(row()).toHaveFocus();
+  });
+
+  it('a start reached while held keeps the focus, through the hold and after it, and a key on it starts nothing until then (D313)', async () => {
+    vi.useFakeTimers();
+    const { services } = await renderRow(createFakeServices({ telemetry: withState('flush') }));
+    focus(TID.stopButton);
+    fireEvent.keyDown(screen.getByTestId(TID.stopButton), { key: 'Tab' });
+    act(() => services.telemetry.setState(withState('idle', 'idle')));
+    expect(row()).toHaveFocus();
+    // The Tab that follows at once: the first start, held, not past the row.
+    focus(TID.espressoButton);
+    expectHeld(screen.getByTestId(TID.espressoButton));
+    press();
+    act(() => services.telemetry.setState(withState('idle', 'idle')));
+    expect(screen.getByTestId(TID.espressoButton)).toHaveFocus();
+    act(() => vi.advanceTimersByTime(STARTS_HOLD_MS));
+    expect(screen.getByTestId(TID.espressoButton)).toHaveFocus();
+    expect(stateCalls(services)).toEqual([]);
   });
 
   it('is not a Tab stop of its own', async () => {

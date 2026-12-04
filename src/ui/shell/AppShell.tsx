@@ -58,6 +58,7 @@ import { MachineRow } from '../machine/MachineRow.tsx';
 import { shotTraceFor } from '../machine/shotTrace.ts';
 import { useShotViewComparison } from '../compare/useComparison.ts';
 import { ShotView } from '../machine/ShotView.tsx';
+import { useEscapeToStop } from '../machine/useEscapeToStop.ts';
 import { useScaleRevive } from '../machine/useScaleRevive.ts';
 import { dismissEngineWarning, engineWarning, isEngineWarningDismissed, readEngineCheck } from '../platform/engineCheck.ts';
 import { watchSafeArea } from '../platform/safeArea.ts';
@@ -317,21 +318,29 @@ function BarTooltip({ title, children }: { title: string; children: ReactElement
 }
 
 /** Exit as its icon alone: on a phone, and on a tablet window under 960 px (layout.ts). */
-function IconExitButton({ host }: { host: HostEnvironment }) {
+function IconExitButton({ host, tight }: { host: HostEnvironment; tight: boolean }) {
   return (
     <BarTooltip title={exitLabel(host)}>
-      <IconButton data-testid={TID.exitToSkins} aria-label={exitLabel(host)} onClick={() => host.exitToSkinSwitcher()} sx={barIconSx}>
+      <IconButton
+        data-testid={TID.exitToSkins}
+        aria-label={exitLabel(host)}
+        onClick={() => host.exitToSkinSwitcher()}
+        sx={tight ? tightIconSx : barIconSx}
+      >
         <LogoutRounded />
       </IconButton>
     </BarTooltip>
   );
 }
 
+/** A tight bar's ways out: 44 px, as the machine row's icons are, not the theme's 48 px touch target. */
+const tightIconSx = { ...barIconSx, width: 44, minWidth: 44, height: 44, minHeight: 44, p: 0 } as const;
+
 /** Decaid's settings, a full-page navigation (D13): the "opens elsewhere" icon, in both bars. */
-function DecaidSettingsButton({ host }: { host: HostEnvironment }) {
+function DecaidSettingsButton({ host, tight }: { host: HostEnvironment; tight: boolean }) {
   return (
     <BarTooltip title="Decaid settings">
-      <IconButton component="a" href={host.settingsUrl} data-testid={TID.decaidSettings} aria-label="Decaid settings" sx={barIconSx}>
+      <IconButton component="a" href={host.settingsUrl} data-testid={TID.decaidSettings} aria-label="Decaid settings" sx={tight ? tightIconSx : barIconSx}>
         <OpenInNewRounded />
       </IconButton>
     </BarTooltip>
@@ -401,7 +410,9 @@ interface TopBarProps {
  * brand, the state, the row, Decaid settings and Exit as icons; the tabs
  * navigate. An upright phone has no room for the state beside the row, so
  * the bar has a second line for it. What shows in words is topBarFit's
- * (layout.ts).
+ * (layout.ts), and so is whether an upright phone under 360 px closes the
+ * bar up: no brand, the edges down to a few pixels (the buttons' own padding
+ * makes up the rest), the row without gaps and the ways out at 44 px.
  *
  * Nothing guards it: the tap guard covers the main pane only, so Stop takes
  * a tap the moment it appears.
@@ -428,14 +439,14 @@ function TopBar({ phone, fit, route, onNavigate, host, view, insetLeft }: TopBar
           alignItems: 'center',
           ...(phone
             ? {
-                pl: phoneLeft,
+                pl: fit.tight ? '2px' : phoneLeft,
                 // The last icon's own padding makes up the rest of the edge.
-                pr: '4px',
+                pr: fit.tight ? '2px' : '4px',
               }
             : { gap: 0.5, px: 1.5, [ROOMY]: { gap: 1 } }),
         }}
       >
-        <Brand phone={phone} word={fit.brandWord} />
+        {fit.tight ? null : <Brand phone={phone} word={fit.brandWord} />}
         {phone ? null : (
           <Box component="nav" aria-label="Main" sx={{ display: 'flex', gap: 0.25, flex: 'none', [ROOMY]: { gap: 0.5 } }}>
             {NAV.map((item) => (
@@ -446,10 +457,10 @@ function TopBar({ phone, fit, route, onNavigate, host, view, insetLeft }: TopBar
         <Box sx={{ flex: '1 1 auto' }} />
         {fit.stateBelow ? null : <BarState placement="inline" />}
         {/* In the bar in both layouts: the same row, its icons alone where its words have no room. */}
-        <MachineRow icons={!fit.rowWords} view={view} />
+        <MachineRow icons={!fit.rowWords} tight={fit.tight} view={view} />
         {phone ? null : <Box sx={{ flex: 'none', width: '1px', height: 30, mx: 0.5, bgcolor: 'divider' }} />}
-        <DecaidSettingsButton host={host} />
-        {fit.exitWords ? <ExitButton host={host} /> : <IconExitButton host={host} />}
+        <DecaidSettingsButton host={host} tight={fit.tight} />
+        {fit.exitWords ? <ExitButton host={host} /> : <IconExitButton host={host} tight={fit.tight} />}
       </Box>
       {fit.stateBelow ? (
         <Box sx={{ height: STATE_LINE_HEIGHT, pl: phoneLeft, pr: 2, pb: '4px', display: 'flex', alignItems: 'center', minWidth: 0 }}>
@@ -665,6 +676,8 @@ function Shell({ route, onNavigate, children }: AppShellProps) {
   const { heartbeat, host, telemetry } = useServices();
   useHeartbeatOnInteraction(heartbeat);
   useScaleRevive();
+  // Escape is Stop while the machine runs, when nothing open takes it first (D312).
+  useEscapeToStop();
   useTimeToReadyChannel();
   // Before paint, so the first frame already respects the insets.
   useLayoutEffect(() => watchSafeArea(window), []);

@@ -21,14 +21,16 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import SkipNextRounded from '@mui/icons-material/SkipNextRounded';
 import { isShotMachineState } from '../../api/machineStates.ts';
 import { useServices, useTelemetry } from '../../app/services.tsx';
 import { TID } from '../testIds.ts';
+import { focusFallbackProps } from '../a11y/focusFallback.ts';
 import { CoachNote } from './CoachNote.tsx';
+import { CommandButton } from './CommandButton.tsx';
 import { LiveShotGraph } from './LiveShotGraph.tsx';
 import { useSharedLoadedProfile } from './LoadedProfileContext.tsx';
+import { machineRowElement } from './MachineRow.tsx';
 import { machineCommandsFor } from './useMachineCommands.ts';
 import { useOwnLayout } from './useOwnLayout.ts';
 
@@ -93,13 +95,17 @@ function NextStep({ iconOnly }: { iconOnly: boolean }) {
   });
   if (!shown) return null;
   return (
-    <Button
+    // Held softly while its own skip goes, so the keyboard stays on it (CommandButton.tsx); once it goes, the machine row has the focus.
+    <CommandButton
+      actionName="Next step"
       data-testid={TID.nextStep}
       variant="tonal"
       aria-label={iconOnly ? 'Next step' : undefined}
       startIcon={iconOnly ? undefined : <SkipNextRounded />}
+      busy={pending !== null || held}
+      pending={pending === 'skipStep' || held}
       disabled={pending !== null || held || unreachable}
-      loading={pending === 'skipStep'}
+      {...focusFallbackProps(machineRowElement)}
       onClick={() => {
         setSkippedFrom(frame);
         void commands.send('skipStep', "Couldn't move to the next step.");
@@ -107,7 +113,7 @@ function NextStep({ iconOnly }: { iconOnly: boolean }) {
       sx={{ gridColumn: 2, ml: 1.25, ...(iconOnly ? { minWidth: 48, px: 0 } : { px: 2 }) }}
     >
       {iconOnly ? <SkipNextRounded /> : 'Next step'}
-    </Button>
+    </CommandButton>
   );
 }
 

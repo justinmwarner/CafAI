@@ -5935,3 +5935,199 @@ From an exploratory QA run on 0.1.7.
     longer is one, so a change is said once.
   - No colour of its own: the words are the state, and the accent stays for
     actions.
+
+### QA leftovers: the machine lost mid-shot, a rotation, and Escape (2026-12-03)
+
+- **D310. A machine lost mid-run keeps the live view still.** D291 left
+  a disconnected machine's alert in the flow, as the run was no longer known
+  to be on: so the timer, the readouts and the graph went down 49 px at the
+  very moment the barista needs to see what happened. Now a hold that was on
+  as the machine dropped stays on, with the view, until the machine is back
+  (connected and at rest it ends the hold, running it keeps it as any run
+  does) or the view closes (the barista leaves it, or the coach comes back
+  with the shot's outcome).
+  - Decaid's report ("The machine disconnected.") and then "Not connected"
+    with Connect DE1 lie over the view's heading row, which has no
+    controls, as any problem that shows mid-run does (D291); Connect DE1 is
+    in the strip on top, so it can be tapped.
+  - Turned down: ending the hold when the Shot view's own record ends the
+    shot. A machine gone says nothing about whether water still flows, and
+    the view would then jump once more, a few seconds later, for nothing.
+  - A machine already away before the run, or away with no live view, is in
+    the flow as before.
+
+- **D311. The held room follows a new width.** The strip's place kept
+  the height it was measured at as the run began, so a phone turned mid-run
+  kept one line's room for a strip now three lines tall (lying over the
+  timer) or three lines' room for one line (a gap). On a new width, while
+  held, the room takes the strip's new height, if the strip is still the
+  one the room was kept for (`Problem.kind`, whatever its words). A height
+  change alone (a keyboard, the browser's bars) wraps nothing and changes
+  nothing.
+  - Any other strip there by then (one shown mid-run, over the view) or
+    none (the problem over) leaves the room as it was: there is nothing to
+    measure the first strip's new height with, and taking another strip's
+    would push the view down for a problem D291 lays over it. A room of none
+    stays none.
+  - The view moves with the room, once, as part of the relayout the turn
+    makes anyway; it never moves for the strip after that.
+
+- **D312. Escape is Stop while the machine runs, when nothing else
+  takes it.** A keyboard had to Tab to Stop (one Tab at best, D293), and
+  Escape is the key people reach for to cancel. It sends the same Stop as
+  the top bar (`STOP_FAILURE`, never held behind another command), for any
+  run Stop would stop, from any screen, so a barista on History stops a
+  steam as well as one watching a shot.
+  - Last in line: a bubble-phase listener on the window, so whatever closes
+    on Escape has had it first. MUI's Modal (dialogs, menus, popovers,
+    selects' lists) and x-chat's message list (Escape from a message's
+    controls back to the message) stop its propagation; anything that
+    prevents its default has handled it.
+  - And not while anything it could be meant for is open: a dialog, a menu,
+    an alert dialog, a tooltip (WCAG 1.4.13: Escape dismisses one), any MUI
+    modal or popper (a picker), or the focused control's own expanded part
+    (`aria-expanded`). Escape closes that; the next Escape stops. A tooltip
+    hovered over the icon-only Stop costs one Escape more, which was judged
+    better than an Escape that both closes the tooltip and stops the shot.
+    But not while the focus is in the machine row: after Enter on an
+    icon-only start the focus stays on Stop, its name open in a tooltip,
+    and that is the keyboard's commonest way to a run, so there the first
+    Escape both closes the name and stops.
+  - Never from a text field or a select (`isTextEntry`): their Escape is
+    theirs whether they use it or not (the composer's draft, a phone's
+    keyboard, the TDS field, Settings' search), and the barista typing
+    during a shot did not mean to stop it.
+  - A held key's repeat, a key with a modifier and an IME composition send
+    nothing.
+  - Turned down: Escape only on the Shot and drinks' views (a run started
+    elsewhere is just as much the barista's to stop, and the top bar's Stop
+    is on every screen), and Escape as a shortcut shown on the Stop button
+    (nothing on the bar has room for it; DESIGN.md names it).
+
+### The keyboard's place, the QA run's leftovers (2026-12-03)
+
+- **D313. The machine row's second after a run is a soft hold.** After
+  a stop the row had the focus (D292), but every button in it was disabled
+  for that second, so a Tab within it went past the row to Decaid settings,
+  a link that leaves the app (D292 had left it so). The same after a shot
+  that ended by itself under Stop. Now the hold after a run or a wake, and
+  Sleep's and Wake's after a run or a turn, is `held` in `CommandButton.tsx`:
+  `aria-disabled`, MUI's disabled colour, no ripple, a press does nothing,
+  and the button stays a Tab stop. So the next Tab is the first start, held
+  until the second is over.
+  - Disabled for any other reason (a run, a machine asleep or away, Decaid
+    out of reach, another command in flight) is still `disabled`: during a
+    run Tab from the row must be Stop (D293).
+  - The row still takes the focus when Stop turns back into a start, held
+    softly now (`data-held`), as a key on that start after the hold would
+    pull a shot. A start reached by Tab while held keeps the focus, through
+    the hold and after it: the barista chose it.
+  - Stop itself already kept the keyboard's place in every flow tried
+    (Enter or Space, a shot, a drink, a group-head machine, the app going
+    back to the coach): what was lost after a stop was this second.
+  - A press that goes down during the hold does nothing when it ends after
+    it: a Space let go, or a finger lifted, a moment after the second is
+    over would otherwise pull a shot from a press made while held.
+
+- **D314. Next step and the alert's buttons are held softly, and hand the
+  focus on when they go.** Next step, Connect DE1, Connect scale and Let
+  Decaid stop shots used MUI's `loading`, which disables, so a press from a
+  keyboard dropped the focus to the page.
+  - They are `CommandButton`s now: their own command in flight (and Next
+    step's wait for the machine's next step) holds them with `aria-disabled`
+    and the spinner, so the focus stays, and a key held down sends once.
+    The other Connect, while one looks, is held softly too.
+  - One that goes with the keyboard on it, or is disabled under it, hands
+    the focus on (`src/ui/a11y/focusFallback.ts`): Next step to the machine
+    row, so Tab is Stop (D293); the alert's buttons to the row above the
+    strip. Not to the scale's Connect once the DE1 is back: its strip comes
+    3 s later, if at all. Only in a keyboard session, and only when the
+    focus is really lost, as D298's watcher in the chat. One watcher for the page,
+    started as such a control takes the focus and let go when the focus
+    moves elsewhere, rather than one per control: what removes the control
+    is often its parent (the alert strip, the Shot view's row), which would
+    take a per-control watcher with it.
+  - Connect scale held while the machine runs stays disabled: the strip
+    says why, and a key on it would do nothing for a long while.
+
+- **D315. The API key's field keeps the keyboard while a key is saved or
+  forgotten.** Enter in the field disabled it, and the focus went to the
+  page; so did Save key, Forget key (the dialog gave the focus back to a
+  disabled button) and the Keep my API key in Decaid switch.
+  - From a keyboard, while the save or the Forget is under way the field is
+    read-only rather than disabled, Forget key and the switch are held
+    softly, and Save key, which stays off with the field emptied, and Forget
+    key, which goes with the key, hand the focus to the field. So Enter in
+    the field leaves the focus in it, now "Replace the key".
+  - After a tap everything is disabled while it works, as before: a phone's
+    keyboard then goes away, and nothing draws a ring.
+
+### The top bar on a 320 px phone (2026-12-03)
+
+- **D316. Under 360 px an upright phone's top bar closes up.** D308
+  left a 320 px phone about 30 px short: its bar needed 350 px (16 px left
+  edge, the brand's 4 px, the row's 234 px, two 48 px ways out, 4 px right),
+  so Exit ran 30 px past the screen's edge inside the clipped frame.
+  `topBarFit` now has `tight` for an upright phone under 360 px
+  (`UPRIGHT_TIGHT_UNDER`), and there the bar:
+  - keeps 2 px at each edge, the first and last buttons' own padding making
+    up the rest (13 px and 12 px to the icons);
+  - drops the brand, which had already given way to nothing but its
+    padding at that width;
+  - sets the row's buttons touching (no 2 px gaps) and Sleep 4 px from Hot
+    water, not 6 px;
+  - makes Decaid settings and Exit 44x44, the row's icon size, under the
+    theme's 48 px.
+  The bar needs 316 px, 4 px to spare at 320. From 360 px nothing changes,
+  and no button's words are touched: an upright phone's row is icons at
+  every width under 440 px (D308). The e2e checks the bar at 320x640 on
+  every tab, while steaming (Stop in Steam's place) and asleep (Wake
+  alone): every button whole on screen and at least 44 px, nothing past
+  the bar's or the frame's sides.
+  - Turned down: Decaid settings in the Settings tab only on a narrow phone
+    (it is on every screen so nobody is stuck, D13), smaller row buttons
+    (under 44 px), and a scrolling bar.
+
+### Send in a long chat (2026-12-03)
+
+- **D317. The thread takes the coach's messages a render behind, and
+  Send is CafAI's own.** QA-0012 measured Send in the demo's long chat
+  (about 50 messages, four shot cards) at 632-664 ms to the next paint in
+  the dev build. In a production mock build, measured with the Event Timing
+  API (Playwright, 390x844, the Send click's interaction, median of runs):
+
+  | Send, chat        | before, 1x | after, 1x | before, 4x CPU | after, 4x CPU |
+  |-------------------|-----------:|----------:|---------------:|--------------:|
+  | long (demo)       | 240-264 ms | 40 ms     | 1150-1420 ms   | 176 ms        |
+  | short (new bag)   | 56 ms      | 16-24 ms  | 270-410 ms     | 48-56 ms      |
+  | a keystroke, long | 48 ms      | 24 ms     | 240 ms         | 112 ms        |
+
+  The cause was x-chat (9.0.0-alpha.18) drawing every row of the thread
+  again, five times inside the tap: for its own copy of the sent message
+  (added, then marked sending and sent), for each new list of messages the
+  engine emitted, and for each change to `slotProps`, which reaches every
+  row through one context (the Send button's hold and the placeholder were
+  in it). Every card under those rows drew again with them. So:
+  - Send is CafAI's: the composer's submit and Enter (not Shift+Enter, not
+    an Enter that ends an IME composition) read x-chat's composer value,
+    empty it and call `onSend`; x-chat's own send, which added a message
+    the engine's then replaced, is never reached. The adapter stays for
+    anything else of x-chat's that sends.
+  - The thread (`messages`, `busy` for the cards, the stats card) is a
+    `useDeferredValue` of the props: the engine's several updates for one
+    Send are drawn together in a render that yields to the browser. Send's
+    hold is not deferred: it reaches the button, as the placeholder reaches
+    the box, through a context of CafAI's and x-chat's `composerInput` and
+    `composerSendButton` slots, so `slotProps` never change.
+  - Following the newest message runs once x-chat has drawn the rows
+    (`ThreadDrawn`, on x-chat's store), not when CafAI hands them over:
+    x-chat takes controlled messages into its store in an effect, a commit
+    after a deferred render, and the follow ran on the old rows (the e2e of
+    Type the details caught it).
+  - Each part's view, the shot card's sparkline and the stats card are
+    memoized, so a row drawn again leaves its card alone.
+  - Left: x-chat still draws every row for any change to its store, the
+    composer's value included (its `messageAuthor` selector, memoized per
+    store state, returns a new author for every row), so a keystroke and
+    the box emptying on Send each cost one pass over the thread: most of
+    the 176 ms at 4x. Only a change in x-chat removes that.

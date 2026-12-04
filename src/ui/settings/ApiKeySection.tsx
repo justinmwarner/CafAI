@@ -4,8 +4,15 @@
  * straight to the secret store and is never shown again; the UI only ever
  * knows whether one is saved. Under it, the switch that keeps a copy in
  * Decaid (D99), off by default, which save and Forget follow.
+ *
+ * From a keyboard nothing here drops the focus while a save or a Forget is
+ * under way: the field is read-only rather than disabled, and the button
+ * pressed is held softly; one that goes (Forget key, once the key is gone)
+ * or stays off (Save key, with the field emptied) hands the focus to the
+ * field. After a tap all of them are disabled, as before, which also puts a
+ * phone's keyboard away.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -25,6 +32,8 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { useCoach, useServices } from '../../app/services.tsx';
+import { focusFallbackProps } from '../a11y/focusFallback.ts';
+import { isKeyboardSession } from '../a11y/keyboardModality.ts';
 import { SECRET_FIELD } from '../../usage/mask.ts';
 import { TID } from '../testIds.ts';
 import { useApiKeyView } from './coachSourceView.ts';
@@ -65,6 +74,9 @@ export function ApiKeySection() {
   const [draft, setDraft] = useState('');
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Busy, started from a keyboard: held softly, so the focus stays. */
+  const [softly, setSoftly] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   const [confirmForget, setConfirmForget] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   // The choice to keep a copy in Decaid (Settings.keepKeyInDecaid), read once; KeyInDecaidSwitch
@@ -90,6 +102,7 @@ export function ApiKeySection() {
     event.preventDefault();
     const key = draft.trim();
     if (!key || busy) return;
+    setSoftly(isKeyboardSession());
     setBusy(true);
     setMessage(null);
     try {
@@ -110,6 +123,7 @@ export function ApiKeySection() {
 
   const forget = async () => {
     setConfirmForget(false);
+    setSoftly(isKeyboardSession());
     setBusy(true);
     setMessage(null);
     try {
@@ -137,19 +151,26 @@ export function ApiKeySection() {
       <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
         The key stays on this device unless you keep a copy in Decaid (below). It is never included in exports.
       </Typography>
-      <Box component="form" onSubmit={(event) => void save(event)} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <Box
+        component="form"
+        onSubmit={(event) => void save(event)}
+        {...focusFallbackProps(() => field.current)}
+        sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}
+      >
         <TextField
           label={hasKey ? 'Replace the key' : 'API key'}
           placeholder="sk-ant-…"
           type={visible ? 'text' : 'password'}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          disabled={busy}
+          disabled={busy && !softly}
           size="small"
           sx={{ ...fieldSx, flex: '1 1 260px' }}
           slotProps={{
             inputLabel: { shrink: true },
             htmlInput: {
+              ref: field,
+              readOnly: busy,
               'data-testid': TID.apiKeyInput,
               // Out of Clarity entirely, shown or hidden: the key leaves only for Anthropic (D214).
               ...SECRET_FIELD,
@@ -173,7 +194,18 @@ export function ApiKeySection() {
           Save key
         </Button>
         {hasKey ? (
-          <Button color="error" variant="tonal" data-testid={TID.forgetKey} disabled={busy} onClick={() => setConfirmForget(true)} sx={{ minHeight: 48 }}>
+          <Button
+            color="error"
+            variant="tonal"
+            data-testid={TID.forgetKey}
+            // Held softly from a keyboard, so the dialog gives the focus back to it as it closes.
+            disabled={busy && !softly}
+            aria-disabled={(busy && softly) || undefined}
+            onClick={() => {
+              if (!busy) setConfirmForget(true);
+            }}
+            sx={{ minHeight: 48 }}
+          >
             Forget key
           </Button>
         ) : null}
@@ -222,10 +254,14 @@ const switchLabelSx = { minHeight: 48 } as const;
 function KeyInDecaidSwitch({ hasKey, keepInDecaid, onChange }: { hasKey: boolean; keepInDecaid: KeepState; onChange(next: boolean): void }) {
   const { storage } = useServices();
   const [busy, setBusy] = useState(false);
+  /** Busy, toggled from a keyboard: held softly, so the focus stays on the switch. */
+  const [softly, setSoftly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const needsKey = !hasKey && keepInDecaid !== true;
 
   const toggle = async (checked: boolean) => {
+    if (busy) return;
+    setSoftly(isKeyboardSession());
     setBusy(true);
     setError(null);
     try {
@@ -245,9 +281,9 @@ function KeyInDecaidSwitch({ hasKey, keepInDecaid, onChange }: { hasKey: boolean
         control={
           <Switch
             checked={keepInDecaid === true}
-            disabled={keepInDecaid === 'loading' || busy || needsKey}
+            disabled={keepInDecaid === 'loading' || (busy && !softly) || needsKey}
             onChange={(event) => void toggle(event.target.checked)}
-            slotProps={{ input: { 'data-testid': TID.keyInDecaid } }}
+            slotProps={{ input: { 'data-testid': TID.keyInDecaid, 'aria-disabled': (busy && softly) || undefined } }}
           />
         }
         label="Keep my API key in Decaid"

@@ -19,7 +19,7 @@
  * takes a line of its own under them, where its name has the card's width,
  * and the curves keep the room they have without it.
  */
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -189,7 +189,7 @@ export interface ShotSparklineProps {
   onOpenGraph?: () => void;
 }
 
-export function ShotSparkline({ summary, baseline = null, onOpenGraph }: ShotSparklineProps) {
+export const ShotSparkline = memo(function ShotSparkline({ summary, baseline = null, onOpenGraph }: ShotSparklineProps) {
   const theme = useTheme();
   const descriptionId = useId();
   const target = useMemo(() => comparisonTarget(baseline), [baseline]);
@@ -256,4 +256,4 @@ export function ShotSparkline({ summary, baseline = null, onOpenGraph }: ShotSpa
     </Button>
   ) : null;
   return <CurvesRow curves={curves} guideName={guided ? target.name : null} graph={graphLink} />;
-}
+});

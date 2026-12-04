@@ -18,9 +18,17 @@ workflow checks against it. Settings > About shows the version you run.
 - **Closing the Export dialog goes back to the Export button.** With a
   keyboard or a screen reader, you were sent to the top of the page, from
   Settings and from History.
+- **Saving or forgetting the API key keeps your place.** With a keyboard,
+  Enter in the key's field, Save key and Forget key leave you in the field
+  instead of at the top of the page.
 
 ### The machine and the phone
 
+- **The keyboard keeps its place around the machine.** A Tab in the second
+  after a run goes into the machine row instead of past it to Decaid
+  settings. Next step and the alert's Connect keep the focus while they
+  work, and when they go it moves to the machine row instead of the top of
+  the page.
 - **The phone's current tab is ringed.** It was marked by a faint wash and a
   change of hue only; now its icon's pill has a ring that reads in bright
   light, in every tint, and without colour.
@@ -28,6 +36,16 @@ workflow checks against it. Settings > About shows the version you run.
   "Scale lost" at once ("No scale" in a shot that never had one), and nothing
   moves the graph while the machine runs: the line with Connect scale comes
   once the run is over. While Connect scale waits, that line says why.
+- **A machine lost during a shot leaves the shot where it is.** Its alert
+  shows over the view's heading instead of pushing the timer and the graph
+  down, until the machine is back or you leave the view.
+- **Turning the tablet or phone during a shot keeps the alert's room
+  right.** The room kept for a strip under the top bar now fits its new
+  lines, so it neither covers the timer nor leaves a gap.
+- **Escape stops what the machine is running.** From any screen, as Stop
+  does, unless the Escape is for something else: it closes a dialog, a menu
+  or a tooltip first, and is never taken from a text field such as the
+  chat's.
 - **The keyboard keeps its place on the machine's buttons.** Enter on
   Espresso, Steam, Flush or Hot water leaves you on Stop, and Sleep on Wake;
   before, every one of them left you nowhere on the page. Holding a key down
@@ -68,9 +86,18 @@ workflow checks against it. Settings > About shows the version you run.
   "Ready in about 3 min" under it, "Sleeping", "Pulling a shot", in words
   you can read from a step back, on every screen; on an upright phone, on a
   line of its own under the buttons.
+- **The top bar fits a 320 px phone.** On the narrowest phones Exit ran off
+  the screen's edge. There the bar now closes up: the cup goes, the edges
+  and gaps narrow, and Decaid settings and Exit are the size of the
+  machine's buttons, each still a full finger's width.
 
 ### The coach's chat
 
+- **Send answers at once in a long chat.** In a chat of fifty messages and
+  a few shot cards, the box emptied about a quarter of a second after the
+  tap on a desktop, and over a second on a slow tablet; now it takes about
+  a sixth of that, and typing there is about twice as quick. The coach's
+  cards no longer redraw while it replies.
 - **The keyboard keeps its place in the chat.** After Use this, a taste
   answer, Confirm or Type the details, the focus moves on to the card (or
   the bag's Name) instead of being lost. A tap moves nothing.
