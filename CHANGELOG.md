@@ -6,6 +6,8 @@ workflow checks against it. Settings > About shows the version you run.
 
 ## Unreleased
 
+## 0.1.8 (2026-12-03)
+
 ### Settings and History
 
 - **The monthly budget reads a decimal comma.** "7,5" was taken as $75; it
